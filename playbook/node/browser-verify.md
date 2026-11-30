@@ -271,7 +271,7 @@ Tab setup for `## Drive`:
 
 ```js
 const url = 'http://127.0.0.1:5199';
-const tab = await browser.open({ name: 'verify', app: 'own' });
+const tab = await browser.open({ name: 'verify', url, app: 'own' });
 await tab.emulate({ device: 'iPhone 15' });
 await tab.setDialogs('dismiss');
 ```
