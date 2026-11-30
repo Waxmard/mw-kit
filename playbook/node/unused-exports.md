@@ -61,7 +61,7 @@ export function findUnusedExports({ texts, checked, tests }) {
         );
       } else if (count(text) === 1) {
         errors.push(
-          `${file}: only tests use ${name}. Delete it with its tests, switch the tests to the function the app calls, or move it to test/fixtures/.`,
+          `${file}: only tests use ${name}. Delete it with its tests, switch the tests to the function the app calls, or move it to tests/fixtures/.`,
         );
       }
     }
@@ -118,7 +118,7 @@ test('every kind of unused export is reported', () => {
     [
       'src/lib/a.ts: Local is not used outside this file. Remove "export", or delete it if this file does not use it either.',
       'src/lib/a.ts: local is not used outside this file. Remove "export", or delete it if this file does not use it either.',
-      'src/lib/a.ts: only tests use onlyTested. Delete it with its tests, switch the tests to the function the app calls, or move it to test/fixtures/.',
+      'src/lib/a.ts: only tests use onlyTested. Delete it with its tests, switch the tests to the function the app calls, or move it to tests/fixtures/.',
     ],
   );
 });
