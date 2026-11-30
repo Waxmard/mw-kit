@@ -47,11 +47,13 @@ Machine-readable index of every playbook page. Source of truth = each page's YAM
 | `capacitor` | optional | Bundled Capacitor iOS builds and a local iPhone install loop | `capacitor.config.*`, `Makefile`, `package.json` | `capacitor.config.*` | [node/capacitor.md](node/capacitor.md) |
 | `design-system-lint` | optional | Block raw hex colors, arbitrary Tailwind values, and off-system styles outside tokens | `biome.json`, `eslint.config.js` | `**/*.{tsx,jsx,svelte,vue}` | [node/design-system-lint.md](node/design-system-lint.md) |
 | `expo` | optional | Expo iOS development and standalone local iPhone builds | `app.config.{js,ts}`, `app.json`, `package.json`, `Makefile`, `scripts/ios.sh` | `app.config.{js,ts}` | [node/expo.md](node/expo.md) |
+| `jscpd` | optional | Fail CI on copied code blocks with jscpd at a zero-clone limit | `package.json` | `package.json` | [node/jscpd.md](node/jscpd.md) |
 | `package-json` | baseline | Standard scripts, dependency pinning, and release-age policy | `package.json`, `.npmrc` | `package.json` | [node/package-json.md](node/package-json.md) |
 | `playwright` | optional | Built-app browser checks for desktop and mobile web flows | `playwright.config.ts`, `package.json`, `.github/workflows/ci.yml` | `playwright.config.*` | [node/playwright.md](node/playwright.md) |
 | `restricted-apis` | optional | Ban nuance-heavy APIs (React useEffect, imperative timers) outside dedicated modules | `biome.json`, `eslint.config.js` | `biome.json`, `eslint.config.*`, `**/*.{ts,tsx,jsx}` | [node/restricted-apis.md](node/restricted-apis.md) |
 | `testflight-github` | optional | Separate GitHub Actions signing, archive, and TestFlight upload workflow | `.github/workflows/deploy-testflight.yml`, `scripts/build-ios-testflight.sh` | `capacitor.config.*`, `app.config.{js,ts}`, `.github/workflows/deploy-testflight.yml` | [node/testflight-github.md](node/testflight-github.md) |
 | `typescript` | baseline | Strict tsconfig, noEmit type-checking | `tsconfig.json` | `tsconfig.json`, `**/*.{ts,tsx}` | [node/typescript.md](node/typescript.md) |
+| `unused-exports` | optional | Fail CI on exports nothing imports, and on exports only tests use | `scripts/check-unused-exports.mjs` | `**/*.{ts,tsx}` | [node/unused-exports.md](node/unused-exports.md) |
 
 ## k8s
 

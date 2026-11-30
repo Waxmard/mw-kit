@@ -12,3 +12,5 @@
 - [typescript.md](./typescript.md) — tsconfig defaults
 - [design-system-lint.md](./design-system-lint.md) — block raw hex colors and arbitrary Tailwind values outside tokens
 - [restricted-apis.md](./restricted-apis.md) — ban nuance-heavy APIs (React useEffect, imperative timers) outside dedicated modules
+- [unused-exports.md](./unused-exports.md) — optional check for exports nothing imports or only tests use
+- [jscpd.md](./jscpd.md) — optional zero-clone copied-block check
