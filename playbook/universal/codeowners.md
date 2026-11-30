@@ -11,11 +11,11 @@ targets: [".github/CODEOWNERS"]
 ## What
 
 Maps path globs to owners. Owners of a touched path are auto-requested on the PR;
-with branch protection on, their approval is **required to merge**.
+their approval is **required to merge** only when the ruleset sets `require_code_owner_review: true`.
 
 ## Why
 
-- Enforces the one-human-approval rule ([github-settings](./github-settings.md)) in a file, not in memory.
+- Puts review ownership in a file, not in memory.
 
 ## Config
 
@@ -31,7 +31,7 @@ with branch protection on, their approval is **required to merge**.
 /.github/CODEOWNERS     @{{owner}}
 ```
 
-Then **Settings → Branches → protect `main`**: require a PR + review from Code Owners.
+To block merges on owner approval, set `require_code_owner_review: true` in the [github-settings](./github-settings.md) ruleset.
 
 
 ## Gotchas

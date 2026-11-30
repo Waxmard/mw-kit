@@ -18,14 +18,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v10.3.3
+      - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
           cache-dependency-glob: "uv.lock"
 
       - run: uv sync --locked
 
-      # Lint + typecheck + tests (mirrors `make ci`)
+      - run: uv audit --locked
+
       - run: make ci
 
       # MANIFEST.md is generated from page frontmatter — fail if it's stale.

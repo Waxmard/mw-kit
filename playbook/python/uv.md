@@ -76,19 +76,8 @@ package = false              # explicit non-package (virtual) project
 - **Flat `app/` package**, `tests/` sibling. Run via `python -m app.main` (or
   `uvicorn app.main:app`), not a console-script entry point.
 - `uv sync` works locally; in Docker use `uv sync --frozen --no-install-project`
-  and copy `app/` into the image separately:
-
-  ```dockerfile
-  WORKDIR /app
-  ENV UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy
-  COPY pyproject.toml uv.lock ./
-  RUN --mount=type=cache,target=/root/.cache/uv \
-      uv sync --frozen --no-dev --no-install-project
-  COPY app/ ./app/
-  ENTRYPOINT ["/app/.venv/bin/python", "-m", "app.main"]
-  ```
-
-- Full image conventions (base, non-root, import check): [dockerfile](../universal/dockerfile.md).
+  and copy `app/` into the image separately. Full image conventions (base,
+  non-root, import check): [dockerfile](../universal/dockerfile.md).
 - pytest finds the flat package via `pythonpath = ["."]`; coverage targets
   `source = ["app"]`.
 

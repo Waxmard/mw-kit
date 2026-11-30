@@ -106,7 +106,7 @@ jobs:
 vulnerabilities: []
 ```
 
-Trivy auto-detects `.trivyignore.yaml` at the scan root. Use `.trivyignore.yaml` with `expired_at` dates (e.g. `id: CVE-YYYY-NNNN` + `expired_at: YYYY-MM-DD`) so temporary suppressions re-alert automatically if unaddressed.
+Trivy auto-detects it at the scan root. Add `expired_at: YYYY-MM-DD` to each entry so temporary suppressions re-alert.
 
 ## Gotchas
 

@@ -81,5 +81,5 @@ One block per ecosystem **per directory** — monorepos repeat the `npm`/`pip` b
 - **`update-types` in `groups` is how you batch by risk.** This is the triage lever — minor/patch → one PR, majors excluded → individual. No `prPriority` equivalent, so majors can't be ordered, only capped by `open-pull-requests-limit`.
 - **`open-pull-requests-limit` is per-ecosystem-block, not per-repo.** Baseline `3`. Since minor/patch collapse to 1 grouped PR, **concurrent majors = limit − 1** → 1 group + at most 2 majors per block. Three blocks = that × 3, so total open can still reach ~9 across ecosystems. Adjust the number to change the major ceiling.
 - **`github-actions` block is mandatory.** Workflow pins (`@v4`, `@v6`) rot silently otherwise.
-- **Security updates ignore the limit** and aren't grouped by `version-updates` rules — they always land. They also **bypass `cooldown`** — so the 3-day buffer never delays a vuln fix.
+- **Security updates ignore the limit** and aren't grouped by `version-updates` rules — they always land.
 - **`chore(deps):` prefix.** `chore` doesn't release in this playbook's release configs, so bumps ship with the next `feat`/`fix` release.
