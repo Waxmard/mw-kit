@@ -25,6 +25,8 @@ jobs:
 
       - run: uv sync --locked
 
+      - run: uv audit --locked
+
       # Lint + typecheck + tests (mirrors `make ci`)
       - run: make ci
 
