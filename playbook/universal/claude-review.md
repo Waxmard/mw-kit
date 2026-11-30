@@ -10,7 +10,7 @@ targets: [".github/workflows/claude.yml"]
 
 ## What
 
-An optional workflow that runs [claude-code-action](https://github.com/anthropics/claude-code-action) on every non-draft pull request. Claude posts inline and top-level comments, approves when it finds no problem, and requests changes if a later push breaks a PR it already approved. tooling-sync suggests the workflow once per GitHub repo and records a decline.
+An optional workflow that runs [claude-code-action](https://github.com/anthropics/claude-code-action) on every non-draft pull request. Claude posts inline and top-level comments, approves when it finds no problem, and requests changes if a later push breaks a PR it already approved. It runs on a Claude Pro or Max subscription through the OAuth token from `claude setup-token`, stored as the `CLAUDE_CODE_OAUTH_TOKEN` repo secret, not a metered Anthropic API key. tooling-sync suggests the workflow once per GitHub repo and records a decline.
 
 ## Why
 
