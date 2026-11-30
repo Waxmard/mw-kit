@@ -18,3 +18,4 @@ Tooling decisions applicable to every project regardless of language.
 - [dockerfile.md](./dockerfile.md) — Dockerfile + .dockerignore: digest-pinned Chainguard base, uv venv stage, non-root, build-time import check
 - [doc-budgets.md](./doc-budgets.md) — ratcheting byte ceilings for standing docs like AGENTS.md
 - [no-comments.md](./no-comments.md) — zero-comment and lint-suppression gate with a small keep-list
+- [verify-loop.md](./verify-loop.md) — optional per-task agent drive of changed behavior, with browser and terminal drivers

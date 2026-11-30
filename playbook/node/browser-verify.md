@@ -11,7 +11,7 @@ detect: ["**/*.{tsx,jsx,svelte,vue}"]
 
 ## What
 
-A repo-local agent skill that drives the app in a browser after a task changes UI. Four parts:
+The browser driver for [verify-loop](../universal/verify-loop.md), which holds the when-to-run rule and the skill skeleton. A repo-local agent skill that drives the app in a browser after a task changes UI. Four parts:
 
 - `.agents/skills/verify-<repo>/SKILL.md`: when to run, how to launch, drive, collect evidence and clean up.
 - `.agents/skills/verify-<repo>/features/`: one file per feature area with drive bullets, plus a `README.md` holding the Index and the Source map (which feature files to drive for each UI source file).
@@ -22,8 +22,6 @@ A repo-local agent skill that drives the app in a browser after a task changes U
 
 ## Why
 
-- Lint, types and unit tests can pass on a screen that does not work. Driving the changed controls catches that before the user does.
-- The scope keeps it cheap enough to run on every UI task: once, after the last edit, at most two feature files, only the changed controls. The full sweep stays an explicit request.
 - The Source map turns "what should I drive" into a lookup. The checker keeps the map complete: a new UI file with no line fails the commit.
 - Labels and ids written in feature files are checked against the source, so a renamed button fails `make ci` instead of a later drive.
 
@@ -235,26 +233,7 @@ Frontmatter description, so the skill loads at the right moment:
 description: 'Use once after the last edit of a task that changed <the UI source files>, or for "verify", "smoke test", "show me a screenshot", or "audit the verify skill": starts <what verify-up starts>, drives the scoped feature journeys in the browser at <device> size, and captures evidence.'
 ```
 
-The first section is the rule. Keep its wording; fill the three placeholders.
-
-```markdown
-## When to run
-
-Once per task, after the last edit and after the task's checks pass (`<check commands>`, or `make ci`), when the task changed a file named in the Source map in [features/README.md](features/README.md). Never after each edit. Tasks that changed only other files (<the folders and file types outside the Source map>) skip it, as do minor styling tweaks and single-line fixes.
-
-Scope of that run:
-
-1. Look up each file the task changed in the Source map.
-2. Drive at most two feature files: the ones the most changed files map to, ties broken by Index order.
-3. In each, drive only the drive bullets for the controls the task changed, plus the earlier bullets that create the state they need (<examples of that state>).
-4. Report every other mapped feature file, every skipped bullet, and every sub-feature the browser cannot reach that the task touched as not driven.
-
-Drive both files in one `make verify-up` session, then run `make verify-down`.
-
-When a drive bullet fails, read the source for that control before changing anything. If the app does what the task intended and the bullet is out of date, fix the bullet and drive it once more. If the app is wrong, fix the app, rerun the task's checks, and drive that bullet once more. If it still fails, stop, run `make verify-down`, and report the failure with its evidence path.
-
-The full sweep (every feature file, in Index order) runs only when the user asks, normally at the end of a branch.
-```
+Use the `## When to run` and `## Upkeep` blocks from [verify-loop](../universal/verify-loop.md) with `<up command>` = `make verify-up`, `<down command>` = `make verify-down`, journeys = feature files, steps = drive bullets, `<journey list>` = Index, and the Source map kept in `features/README.md`. Upkeep starts with one more step: fix the index and the Source map until `make feature-map` passes.
 
 The remaining sections, in this order:
 
@@ -264,7 +243,7 @@ The remaining sections, in this order:
 - `## Evidence`: screenshots go in `.verify/evidence/<YYYYMMDD-HHMMSS>-<feature>/` as `NN-<step>.png`; the final report lists what was driven, the evidence paths, and what was not driven.
 - `## Cleanup`: close the tab, then `make verify-down` after the last drive and after every failed attempt.
 - `## Feature map`: one paragraph pointing at the features README and naming what `make feature-map` fails on.
-- `## Upkeep`: the block below.
+- `## Upkeep`: the verify-loop block.
 - `## Gotchas`: facts read from source or seen while driving, never guesses.
 
 Tab setup for `## Drive`:
@@ -274,20 +253,6 @@ const url = 'http://127.0.0.1:5199';
 const tab = await browser.open({ name: 'verify', url, app: 'own' });
 await tab.emulate({ device: 'iPhone 15' });
 await tab.setDialogs('dismiss');
-```
-
-```markdown
-## Upkeep
-
-Triggered by "audit the verify skill".
-
-1. Fix the index and the Source map: every feature file listed, every link resolves, every source file mapped (`make feature-map`).
-2. For each feature file, read the source it names and fix drift in sub-features, paths, labels and ids.
-3. Drive every feature once live with the proof bar in [features/README.md](features/README.md).
-4. Edit only this skill directory and `scripts/verify.sh`, never product code.
-5. A behavior the app no longer has is either map drift (fix the map) or a product bug (report it; do not paper over it).
-
-Report the outcome as one of `clean`, `changed`, or `blocked`, with the evidence paths.
 ```
 
 ### `.agents/skills/verify-<repo>/features/README.md`
