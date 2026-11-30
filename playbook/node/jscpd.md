@@ -17,7 +17,7 @@ detect: ["package.json"]
 
 - An agent copies the nearest example. Every copy is one more place a later fix has to reach.
 - The limit is zero, so the first copy fails. The error says where the shared lines go.
-- jscpd's defaults (5 lines, 50 tokens) flag import lists and short test setups. On a 35,000-line app they reported 24 clones where these limits reported none; before that app's cleanup these limits reported three: copied test helpers and one fixture built twice.
+- jscpd's defaults (5 lines, 50 tokens) flag import lists and short test setups. 12 lines and 80 tokens flag only copied helpers and fixtures.
 
 ## Config
 

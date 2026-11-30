@@ -161,5 +161,5 @@ A repo that already runs [knip](https://knip.dev) keeps it: it resolves imports 
 - Add the component extension to `SOURCE_TEXT` (`svelte`, `vue`) so a use inside a component counts.
 - When tests sit beside the source, `TESTS` must match them, or a test-only export passes as used.
 - There is no inline suppression. An export kept on purpose goes behind a narrower `CHECKED`.
-- `jscpd --dead-code` does not replace this check. On a tree where this script reported 37 exports, `jscpd --dead-code --dead-code-categories unused-export` (jscpd 5.4) reported none.
+- `jscpd --dead-code` does not replace this check; its unused-export category reported none on a tree where this script reported several.
 - Format both scripts with the repo's formatter. The error strings are the part to keep identical.
