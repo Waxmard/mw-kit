@@ -78,22 +78,7 @@ Requires npm 11.10 or newer.
 
 ## Root package.json (monorepo dev tooling)
 
-If the repo isn't a JS project but needs lefthook installed:
-
-```json
-{
-  "name": "myrepo-dev",
-  "private": true,
-  "devDependencies": { "lefthook": "^2" },
-  "scripts": { "prepare": "lefthook install" }
-}
-```
-
-`prepare` runs on `npm install` → hooks installed automatically.
-
-## Expo
-
-See [Expo iOS](expo.md) for package and development commands.
+If the repo isn't a JS project but needs lefthook installed, see [lefthook](../universal/lefthook.md#install).
 
 ## Overrides
 

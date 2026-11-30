@@ -27,7 +27,6 @@ jobs:
 
       - run: uv audit --locked
 
-      # Lint + typecheck + tests (mirrors `make ci`)
       - run: make ci
 
       # MANIFEST.md is generated from page frontmatter — fail if it's stale.

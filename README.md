@@ -33,7 +33,7 @@ scripts/
   build_manifest.py  regenerates MANIFEST.md from page frontmatter
   check-line-limit.sh  per-file line cap (CI gate)
   scope.py           the deterministic half of tooling-sync
-tests/               pytest for scope.py
+tests/               pytest for the scripts and the page-embedded checkers
 ```
 
 ## Tooling at a glance

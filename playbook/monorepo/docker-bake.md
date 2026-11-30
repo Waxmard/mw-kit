@@ -100,8 +100,6 @@ Set `env: REGISTRY: ghcr.io/<owner>` on the job.
 
 ### Key idea
 
-- Tag every build with the source hash (immutable).
-- `:latest` is a pointer that always retags from the matching hash.
 - `manifest inspect` is a HEAD request — cheap probe before the expensive build.
 - `imagetools create` retags multi-arch manifests server-side (no rebuild, no transfer).
 
