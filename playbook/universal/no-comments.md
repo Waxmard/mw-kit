@@ -205,12 +205,9 @@ def comments_in(path: Path, text: str) -> list[tuple[int, str]]:
 
 
 def iter_target_files(args: list[str]) -> list[Path]:
-    names = (
-        args
-        or subprocess.run(
-            ["git", "ls-files", "-z"], capture_output=True, text=True, check=True
-        ).stdout.split("\0")
-    )
+    names = args or subprocess.run(
+        ["git", "ls-files", "-z"], capture_output=True, text=True, check=True
+    ).stdout.split("\0")
     return [Path(name) for name in names if Path(name).suffix in TARGET_SUFFIXES]
 
 
