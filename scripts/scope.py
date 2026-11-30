@@ -20,14 +20,10 @@ import argparse
 import json
 import re
 import subprocess
-import sys
 from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
-# PLAYBOOK / load_pages live next door in build_manifest.py — reuse them so
-# the two scripts can never disagree on how playbook pages are read.
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_manifest import PLAYBOOK, ROOT, as_list, load_pages
 
 PROJECT_MANIFESTS = ["pyproject.toml", "package.json", "go.mod"]
