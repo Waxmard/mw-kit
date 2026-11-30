@@ -233,7 +233,7 @@ Frontmatter description, so the skill loads at the right moment:
 description: 'Use once after the last edit of a task that changed <the UI source files>, or for "verify", "smoke test", "show me a screenshot", or "audit the verify skill": starts <what verify-up starts>, drives the scoped feature journeys in the browser at <device> size, and captures evidence.'
 ```
 
-Use the `## When to run` and `## Upkeep` blocks from [verify-loop](../universal/verify-loop.md) with `<up command>` = `make verify-up`, `<down command>` = `make verify-down`, journeys = feature files, steps = drive bullets, `<journey list>` = Index, and the Source map kept in `features/README.md`. Upkeep starts with one more step: fix the index and the Source map until `make feature-map` passes.
+Use the `## When to run` and `## Upkeep` blocks from [verify-loop](../universal/verify-loop.md) with `<up command>` = `make verify-up`, `<down command>` = `make verify-down`, journeys = feature files, steps = drive bullets, `<journey list>` = Index, and the Source map kept in `features/README.md`. Upkeep starts with one more step: fix the index and the Source map until `make feature-map` passes. It also fixes drift in sub-features, paths and ids, and drives every feature once with the proof bar in `features/README.md`.
 
 The remaining sections, in this order:
 

@@ -11,7 +11,7 @@ targets: [".github/CODEOWNERS"]
 ## What
 
 Maps path globs to owners. Owners of a touched path are auto-requested on the PR;
-with branch protection on, their approval is **required to merge**.
+their approval is **required to merge** only when the ruleset sets `require_code_owner_review: true`.
 
 ## Why
 
