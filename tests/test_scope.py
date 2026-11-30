@@ -279,7 +279,13 @@ def test_annotate_state_same_commit_is_settled_without_git(monkeypatch):
     rows = [_scoped_row("ruff")]
     state = {
         "playbook_commit": "HEAD",
-        "tools": {"ruff": {"decision": "synced", "playbook_commit": "HEAD"}},
+        "tools": {
+            "ruff": {
+                "decision": "declined",
+                "playbook_commit": "HEAD",
+                "reason": "flat",
+            }
+        },
     }
 
     def boom(commit, page):
@@ -288,6 +294,7 @@ def test_annotate_state_same_commit_is_settled_without_git(monkeypatch):
     monkeypatch.setattr(scope, "page_changed_since", boom)
     summary = scope.annotate_state(rows, state, "HEAD")
     assert rows[0]["state"]["settled"] is True
+    assert rows[0]["state"]["reason"] == "flat"
     assert summary["settled_tools"] == ["ruff"]
     assert summary["all_settled"] is True
     assert summary["playbook_unchanged"] is True
@@ -304,21 +311,6 @@ def test_annotate_state_changed_page_is_stale(monkeypatch):
     assert rows[0]["state"]["settled"] is False
     assert rows[0]["state"]["page_changed_since_decision"] is True
     assert summary["stale_tools"] == ["lefthook"]
-
-
-def test_annotate_state_declined_unchanged_stays_suppressed():
-    # the decline-until-page-changes rule: declined + page unchanged → settled
-    rows = [_scoped_row("tach", "optional/tach.md")]
-    state = {
-        "playbook_commit": "c",
-        "tools": {
-            "tach": {"decision": "declined", "playbook_commit": "c", "reason": "flat"}
-        },
-    }
-    summary = scope.annotate_state(rows, state, "c")
-    assert rows[0]["state"]["settled"] is True
-    assert rows[0]["state"]["reason"] == "flat"
-    assert summary["settled_tools"] == ["tach"]
 
 
 def test_annotate_state_missing_commit_assumes_changed(monkeypatch):

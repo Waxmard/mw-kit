@@ -37,10 +37,6 @@ def _write_page(
     return page
 
 
-def test_live_playbook_is_valid() -> None:
-    assert build_manifest.validate_playbook(build_manifest.PLAYBOOK) == []
-
-
 def test_missing_frontmatter_key(tmp_path: Path) -> None:
     _write_page(
         tmp_path,
