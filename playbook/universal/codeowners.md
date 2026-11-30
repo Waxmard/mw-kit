@@ -15,7 +15,7 @@ their approval is **required to merge** only when the ruleset sets `require_code
 
 ## Why
 
-- Puts review ownership in a file, not in memory. Approval is enforced only when the [github-settings](./github-settings.md) ruleset sets `require_code_owner_review: true`.
+- Puts review ownership in a file, not in memory.
 
 ## Config
 

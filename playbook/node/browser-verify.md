@@ -11,7 +11,7 @@ detect: ["**/*.{tsx,jsx,svelte,vue}"]
 
 ## What
 
-The browser driver for [verify-loop](../universal/verify-loop.md), which holds the when-to-run rule and the skill skeleton. A repo-local agent skill that drives the app in a browser after a task changes UI. Four parts:
+The browser driver for [verify-loop](../universal/verify-loop.md): a repo-local agent skill that drives the app in a browser after a task changes UI. Four parts:
 
 - `.agents/skills/verify-<repo>/SKILL.md`: when to run, how to launch, drive, collect evidence and clean up.
 - `.agents/skills/verify-<repo>/features/`: one file per feature area with drive bullets, plus a `README.md` holding the Index and the Source map (which feature files to drive for each UI source file).
@@ -362,6 +362,5 @@ The source glob is slashless on purpose: see the glob gotcha in [lefthook.md](..
 - Exclude test files from both regexes when tests sit beside the source. A label repeated in a test would satisfy the label check.
 - `verify.sh` must never reach shared data. Blank the backend variables on the start line, or start a throwaway backend as a second process and track its PID in `state.env` beside `DEV_PID`.
 - Use a port no other local server uses, so `verify-up` works while the user's own dev server is running.
-- Add `.verify/` to `.gitignore`. A repo that ignores `.agents/skills/*` also needs `!.agents/skills/verify-<repo>/`.
 - Set the dialog policy right after opening the tab. A confirm raised on a tab with no policy hangs it.
 - Format both scripts with the repo's formatter. The error strings are the part to keep identical.
