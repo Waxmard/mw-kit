@@ -37,6 +37,12 @@ def _write_page(
     return page
 
 
+def test_off_platform_mention(tmp_path: Path) -> None:
+    _write_page(tmp_path, body="\nUse a .gitlab-ci.yml job.\n")
+    errors = build_manifest.validate_playbook(tmp_path)
+    assert any("GitHub-only" in e for e in errors)
+
+
 def test_missing_frontmatter_key(tmp_path: Path) -> None:
     _write_page(
         tmp_path,

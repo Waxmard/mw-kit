@@ -31,6 +31,7 @@ VALID_TIERS = {"baseline", "optional"}
 SEMVER_RE = re.compile(r"(?<!\d\.)\b\d+\.\d+\.\d+\b(?!\.\d)")
 PIN_COMMENT_RE = re.compile(r"#\s*v\d+\.\d+\.\d+\b")
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+[^)]*)?\)")
+OFF_PLATFORM_RE = re.compile(r"gitlab|renovate", re.IGNORECASE)
 
 
 def parse_frontmatter(text: str) -> dict[str, Any] | None:
@@ -145,6 +146,11 @@ def _validate_markdown_body(
     errors: list[str] = []
     in_fence = False
     for lineno, line in enumerate(text.splitlines(), 1):
+        if m := OFF_PLATFORM_RE.search(line):
+            errors.append(
+                f"{rel}:{lineno}: {m.group(0)!r} found; the playbook is "
+                "GitHub-only (use GitHub Actions / Dependabot)"
+            )
         if line.lstrip().startswith("```"):
             in_fence = not in_fence
             continue
