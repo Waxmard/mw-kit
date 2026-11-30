@@ -42,6 +42,7 @@ Machine-readable index of every playbook page. Source of truth = each page's YAM
 | Tool | Tier | Summary | Targets | Detect | Page |
 |---|---|---|---|---|---|
 | `biome` | baseline | JS/TS lint + format + import sort (replaces eslint + prettier) | `biome.json`, `package.json` | `biome.json`, `biome.jsonc`, `**/*.{ts,tsx,js,jsx,mjs,cjs,vue}` | [node/biome.md](node/biome.md) |
+| `browser-verify` | optional | Per-task agent browser drive of changed UI, scoped by a checked source map | `scripts/check-feature-map.mjs`, `scripts/verify.sh`, `.agents/skills/verify-*/SKILL.md`, `.agents/skills/verify-*/features/README.md`, `Makefile`, `lefthook.yml`, `AGENTS.md` | `**/*.{tsx,jsx,svelte,vue}` | [node/browser-verify.md](node/browser-verify.md) |
 | `capacitor` | optional | Bundled Capacitor iOS builds and a local iPhone install loop | `capacitor.config.*`, `Makefile`, `package.json` | `capacitor.config.*` | [node/capacitor.md](node/capacitor.md) |
 | `design-system-lint` | optional | Block raw hex colors, arbitrary Tailwind values, and off-system styles outside tokens | `biome.json`, `eslint.config.js` | `**/*.{tsx,jsx,svelte,vue}` | [node/design-system-lint.md](node/design-system-lint.md) |
 | `expo` | optional | Expo iOS development and standalone local iPhone builds | `app.config.{js,ts}`, `app.json`, `package.json`, `Makefile`, `scripts/ios.sh` | `app.config.{js,ts}` | [node/expo.md](node/expo.md) |

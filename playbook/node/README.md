@@ -6,6 +6,7 @@
 - [capacitor.md](./capacitor.md) — bundled iOS builds and local iPhone installs
 - [expo.md](./expo.md) — development and standalone iPhone builds
 - [playwright.md](./playwright.md) — optional built-app browser checks
+- [browser-verify.md](./browser-verify.md) — optional per-task agent browser drive of changed UI, scoped by a checked source map
 - [package-json.md](./package-json.md) — scripts, deps conventions
 - [testflight-github.md](./testflight-github.md) — GitHub signing and TestFlight upload
 - [typescript.md](./typescript.md) — tsconfig defaults
