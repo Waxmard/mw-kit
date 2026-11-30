@@ -17,6 +17,7 @@ An optional workflow that runs [claude-code-action](https://github.com/anthropic
 - A second reader for solo repos, where the ruleset in [github-settings](./github-settings.md) requires zero approvals.
 - The prompt limits the review to bugs, security problems, and `AGENTS.md` violations. It rules out comments on PR scope and on the PR title, description, and commit messages.
 - `--allowedTools` limits Claude to reading the PR, commenting, and reviewing this one PR number. It cannot push, merge, or review another PR.
+- `--disallowedTools "Agent"` stops Claude from handing the review to background agents. The job ends when Claude's own session ends, so their findings would never be posted.
 - `concurrency` cancels the in-flight review when a new commit arrives, so only the latest commit is reviewed.
 
 ## Config
@@ -77,6 +78,7 @@ jobs:
           claude_args: |
             --append-system-prompt "Follow the repo rules in AGENTS.md."
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr review ${{ github.event.pull_request.number }} --approve:*),Bash(gh pr review ${{ github.event.pull_request.number }} --request-changes:*)"
+            --disallowedTools "Agent"
 ```
 
 ## Setup
