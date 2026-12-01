@@ -11,7 +11,7 @@ detect: [".agents/skills/verify-*/SKILL.md"]
 
 ## What
 
-A repo-local agent skill, `.agents/skills/verify-<repo>/SKILL.md`, that makes the agent drive what a task changed on the real surface (browser, terminal) once per task. This page holds the rule and the skill skeleton; a driver supplies launch, drive and evidence. Drivers: [browser-verify](../node/browser-verify.md) for web UI, and the terminal driver in this page for CLI repos.
+A repo-local agent skill, `.agents/skills/verify-<repo>/SKILL.md`, that makes the agent drive what a task changed on the real surface once per task. This page holds the rule and the skill skeleton; a driver supplies launch, drive and evidence. Current driver: [browser-verify](../node/browser-verify.md) for web UI.
 
 ## Why
 
@@ -80,92 +80,6 @@ Which journey to drive for a changed source file. Each line names at most two jo
 - `bin/app` (`cmd_commit`) → not driven (acts on the user's staged changes)
 ```
 
-### Terminal driver
-
-For a CLI. `scripts/verify.sh` starts a tmux session whose program is the working tree and whose config is a throwaway copy of the user's. Replace `SESSION`, the config path copied in `cmd_up`, the `pr-*` glob (the per-repo state the driven commands overwrite, backed up by `up` and restored by `down`), and the `PATH` prefix with the repo's own.
-
-```bash
-#!/bin/bash
-set -euo pipefail
-
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-state="$root/.verify"
-SESSION=verify-<repo>
-SANDBOX='' EVIDENCE='' GITDIR=''
-
-die() {
-  echo "$*" >&2
-  exit 1
-}
-
-load_state() {
-  [[ -f "$state/state.env" ]] || die 'Verify sandbox is not up: run scripts/verify.sh up'
-  # shellcheck source=/dev/null
-  source "$state/state.env"
-}
-
-cmd_up() {
-  [[ ! -f "$state/state.env" ]] || die 'Verify sandbox already up: run scripts/verify.sh down first'
-  command -v tmux >/dev/null || die 'tmux is required'
-  local sandbox src gitdir evidence f
-  sandbox=$(mktemp -d)
-  src="${XDG_CONFIG_HOME:-$HOME/.config}/<repo>/options.conf"
-  mkdir -p "$sandbox/<repo>" "$sandbox/git-state"
-  [[ ! -f "$src" ]] || cp "$src" "$sandbox/<repo>/options.conf"
-  gitdir=$(git -C "$root" rev-parse --absolute-git-dir)
-  for f in "$gitdir"/pr-*; do
-    [[ -e "$f" ]] && cp -Rp "$f" "$sandbox/git-state/"
-  done
-  evidence="$state/evidence/$(date +%Y%m%d-%H%M%S)"
-  mkdir -p "$evidence"
-  printf 'SANDBOX=%q\nEVIDENCE=%q\nGITDIR=%q\n' "$sandbox" "$evidence" "$gitdir" >"$state/state.env"
-  PATH="$root/bin:$PATH" tmux new-session -d -s "$SESSION" -x 200 -y 50 -c "$root" \
-    -e "XDG_CONFIG_HOME=$sandbox" -e BASH_SILENCE_DEPRECATION_WARNING=1 bash --norc --noprofile
-  printf 'SESSION=%s\nSANDBOX=%s\nEVIDENCE=%s\n' "$SESSION" "$sandbox" "$evidence"
-}
-
-cmd_down() {
-  load_state
-  tmux kill-session -t "$SESSION" 2>/dev/null || true
-  rm -rf "$GITDIR"/pr-*
-  local f
-  for f in "$SANDBOX/git-state"/*; do
-    [[ -e "$f" ]] && cp -Rp "$f" "$GITDIR/"
-  done
-  rm -rf "$SANDBOX" "$state/state.env"
-}
-
-cmd_wait() {
-  local text="${1:?wait needs TEXT}" end=$((SECONDS + ${2:-30}))
-  until tmux capture-pane -p -t "$SESSION" | grep -qF -- "$text"; do
-    if ((SECONDS >= end)); then
-      tmux capture-pane -p -t "$SESSION" >&2
-      die "Timed out waiting for: $text"
-    fi
-    sleep 0.5
-  done
-}
-
-cmd_shot() {
-  load_state
-  tmux capture-pane -p -t "$SESSION" >"$EVIDENCE/${1:?shot needs NAME}.txt"
-  echo "$EVIDENCE/$1.txt"
-}
-
-cmd="cmd_${1:-}"
-declare -F "$cmd" >/dev/null || die 'Usage: scripts/verify.sh up|down|wait TEXT [SECONDS]|shot NAME'
-shift
-"$cmd" "$@"
-```
-
-The skill's `## Drive` section then says:
-
-- Keys go in with `tmux send-keys -t verify-<repo> '<text>' Enter`; the screen is read with `tmux capture-pane -p -t verify-<repo>`.
-- Waits are on screen text with `scripts/verify.sh wait '<text>'`, never fixed sleeps.
-- Proof is a file the program wrote or a command's output, never "it opened".
-- Evidence is one `NN-<step>.txt` capture per step, from `scripts/verify.sh shot NN-<step>`, under `.verify/evidence/<YYYYMMDD-HHMMSS>/`.
-- The user's config is the throwaway copy in the sandbox. It is never edited in place, and never edited by hand to stand in for a step.
-
 ### `AGENTS.md`
 
 ```markdown
@@ -174,10 +88,5 @@ After the last edit of a task that changed a file in the Source map of `.agents/
 
 ## Gotchas
 
-- tmux drives the program's tty but bypasses the outer terminal app, so paste bugs in the terminal emulator are not reproduced.
-- tmux takes a new session's `PATH` from the client that runs `new-session`, not from `-e`. Prefix the `tmux` command itself, as the script does.
-- `wait` text must not appear in the typed command: the echoed command line matches too.
-- In a multi-select fzf picker, Space marks the focused row. Filter with text that has no spaces.
 - Add `.verify/` to `.gitignore`. A repo that ignores `.agents/skills/*` also needs `!.agents/skills/verify-<repo>/`.
-- Redirect stdout when a command would otherwise write the clipboard.
 - Back up and restore any per-repo state the driven command overwrites.
