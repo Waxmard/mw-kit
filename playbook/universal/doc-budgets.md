@@ -85,4 +85,6 @@ pre-commit:
 ## Gotchas
 
 - Use `python3 -B` + `os.path.getsize` rather than `wc -c` or `stat` so byte counts and flags behave identically on macOS and Linux.
-- Lower the cap in `doc-budgets.json` whenever you trim a doc so the ceiling ratchets down over time.
+- Cap only docs that load in every session: `AGENTS.md`, `CLAUDE.md`, and a spec the instructions tell agents to read first. Docs read on demand don't need a cap.
+- Set a new cap to the file's byte size plus 1,000, rounded up to the next 1,000. A cap equal to the exact size fails on every edit, so raising it becomes routine and the check stops nothing.
+- Lower the cap to that value whenever you trim a doc so the ceiling ratchets down over time. Ask the repo owner before raising one.
