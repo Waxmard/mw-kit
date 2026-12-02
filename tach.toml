@@ -1,0 +1,17 @@
+exclude = [
+    "tests",
+    ".venv",
+    "**/__pycache__",
+    "scripts/check-comments.py",
+]
+source_roots = ["scripts"]
+forbid_circular_dependencies = true
+exact = true
+
+[[modules]]
+path = "build_manifest"
+depends_on = []
+
+[[modules]]
+path = "scope"
+depends_on = ["build_manifest"]

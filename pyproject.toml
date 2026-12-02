@@ -15,6 +15,7 @@ dev = [
     "mypy>=1.18",
     "pytest>=8",
     "pytest-cov>=7",
+    "tach",
 ]
 
 [tool.uv]  # nosemgrep: package_managers.uv.uv-missing-dependency-cooldown.uv-missing-dependency-cooldown

@@ -16,6 +16,18 @@ pre-commit:
       glob: "*.{py,sh}"
       run: bash scripts/check-line-limit.sh {staged_files}
 
+    doc-budgets:
+      glob: "{AGENTS.md,doc-budgets.json}"
+      run: bash scripts/check-doc-budgets.sh
+
+    no-comments:
+      glob: "*.{py,ts,tsx,js,jsx,mjs,cjs,svelte}"
+      run: python3 scripts/check-comments.py {staged_files}
+
+    tach:
+      glob: "*.py"
+      run: uv run --locked tach check
+
     # Frontmatter is the source of truth for MANIFEST.md — regenerate + restage
     # it automatically whenever a playbook page changes, so the index can't drift.
     manifest:

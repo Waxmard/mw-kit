@@ -209,7 +209,6 @@ def test_detect_content_matches_yaml_body(tmp_path: Path):
     (tmp_path / "deploy.yaml").write_text("apiVersion: apps/v1\nkind: Deployment\n")
     (tmp_path / "values.yaml").write_text("replicas: 3\nimage: foo\n")
     tracked = ["deploy.yaml", "values.yaml", "README.md"]
-    # matches the manifest, not the plain values file
     assert (
         scope.detect_content_matches([r"^kind:\s"], tmp_path, tracked)
         == r"content:^kind:\s"
@@ -315,7 +314,7 @@ def test_annotate_state_changed_page_is_stale(monkeypatch):
 
 def test_annotate_state_missing_commit_assumes_changed(monkeypatch):
     rows = [_scoped_row("uv")]
-    state = {"tools": {"uv": {"decision": "override"}}}  # no playbook_commit recorded
+    state = {"tools": {"uv": {"decision": "override"}}}
 
     def boom(commit, page):
         raise AssertionError("page_changed_since called without a recorded commit")
@@ -333,11 +332,10 @@ def test_annotate_state_unknown_decision_never_settles():
         "tools": {"ruff": {"decision": "wat", "playbook_commit": "c"}},
     }
     scope.annotate_state(rows, state, "c")
-    assert rows[0]["state"]["settled"] is False  # only synced/declined/override settle
+    assert rows[0]["state"]["settled"] is False
 
 
 def test_annotate_state_flags_record_whose_page_is_gone():
-    # a deleted page yields no row at all, so the record can only surface here
     rows = [_scoped_row("ruff")]
     state = {
         "playbook_commit": "c",
@@ -348,7 +346,7 @@ def test_annotate_state_flags_record_whose_page_is_gone():
     }
     summary = scope.annotate_state(rows, state, "c", known_tools={"ruff", "mypy"})
     assert summary["orphaned_tools"] == ["docs-gen"]
-    assert summary["all_settled"] is True  # orphans don't block the fast path
+    assert summary["all_settled"] is True
 
 
 def test_annotate_state_orphans_empty_without_known_tools():

@@ -34,9 +34,6 @@ TEMPLATE_YAML_SUFFIXES = (
     ".tpl.yml",
 )
 
-# Per-project incremental-sync memory. Committed at the consumer repo root; the
-# skill writes it after the user decides, this script reads it to skip tools whose
-# decision still holds (their playbook page hasn't changed since it was made).
 STATE_FILE = ".tooling-sync.json"
 STATE_SCHEMA = 1
 SETTLED_DECISIONS = {"synced", "declined", "override"}
@@ -144,8 +141,6 @@ def detect_structure(tracked: list[str]) -> dict[str, Any]:
     if len(dirs) >= 2:
         verdict, ambiguous = "multi_component", False
     elif len(manifests) == 1 and "/" in manifests[0]:
-        # one project, but nested under a named component dir — strong monorepo
-        # signal but not conclusive. Ask.
         verdict, ambiguous = "ambiguous", True
     else:
         verdict, ambiguous = "single_project", False
@@ -299,10 +294,6 @@ def scope_pages(
             )
             continue
 
-        # Empty detect = always relevant within its scope. Otherwise a page is
-        # relevant if any path glob (`detect`) OR any content regex
-        # (`detect_content`) matches; the latter identifies marker-less repo
-        # classes (plain-YAML k8s).
         matched = None
         if detect or detect_content:
             files_for_detect = py_tracked if scope == "python" else tracked
@@ -313,12 +304,6 @@ def scope_pages(
             if matched is None:
                 matched = detect_content_matches(detect_content, repo, tracked)
             if matched is None:
-                # A universal baseline page whose only `detect` signal is its own
-                # target is invisible exactly when the target is absent — the one
-                # case baseline tier exists to flag. Keep it in-scope as missing.
-                # Scoped to universal only: a scope-restricted (node/python/k8s)
-                # page needs an actual ecosystem signal, not just its own absence,
-                # or every repo outside that ecosystem gets falsely flagged.
                 tier = p.get("tier", "")
                 self_detecting = bool(detect) and set(detect) <= set(targets)
                 if not (scope == "universal" and tier == "baseline" and self_detecting):
