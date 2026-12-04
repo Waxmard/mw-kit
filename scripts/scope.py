@@ -3,8 +3,8 @@
 
 Given a repo path, prints one JSON scope plan: project structure, which
 playbook pages apply (by `detect` glob or `detect_content` regex), which
-`targets` exist, and each page's recalled `.tooling-sync.json` decision with
-whether the page changed since.
+`targets` exist, each page's `adopt_when` condition, and each page's recalled
+`.tooling-sync.json` decision with whether the page changed since.
 
 It never reads config contents or judges drift; that reasoning stays in the
 skill. Anything ambiguous lands in `needs_ask` instead of being guessed.
@@ -330,6 +330,7 @@ def scope_pages(
             "targets_present": present,
             "targets_missing": missing,
             "matched_detect": matched,
+            "adopt_when": p.get("adopt_when") or None,
         }
         in_scope.append(row)
     return {"in_scope": in_scope, "skipped": skipped}

@@ -4,6 +4,7 @@ scope: universal
 tier: baseline
 summary: "Repo settings, default-branch ruleset, Actions token, Dependabot alerts via gh api"
 targets: []
+adopt_when: "the repo is on GitHub and changes land through pull requests"
 ---
 
 # GitHub repo settings

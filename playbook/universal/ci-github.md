@@ -4,6 +4,7 @@ scope: universal
 tier: baseline
 summary: "Single-project GitHub Actions CI: lint + typecheck + test on every PR"
 targets: [".github/workflows/ci.yml"]
+adopt_when: "the repo is on GitHub and has a lint, typecheck, or test command to run"
 ---
 
 # Single-Project CI (GitHub Actions)

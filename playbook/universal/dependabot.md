@@ -4,6 +4,7 @@ scope: universal
 tier: baseline
 summary: "GitHub-native dependency update PRs"
 targets: [".github/dependabot.yml"]
+adopt_when: "the repo is on GitHub and has workflows or a dependency lockfile"
 ---
 
 # dependabot

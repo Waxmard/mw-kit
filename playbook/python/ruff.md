@@ -42,13 +42,6 @@ ignore = [
 
 [tool.ruff.lint.isort]
 combine-as-imports = true
-
-[tool.ruff.lint.flake8-bugbear]
-extend-immutable-calls = [
-    "fastapi.Depends", "fastapi.Query", "fastapi.Path",
-    "fastapi.Body", "fastapi.Header", "fastapi.Cookie",
-    "fastapi.File", "fastapi.Form", "fastapi.Security",
-]
 ```
 
 ### Rule selection
@@ -67,7 +60,16 @@ extend-immutable-calls = [
 
 **Skipped on purpose**: `D` (docstrings) — too noisy, comments are a per-project call; `ANN` (annotations) — mypy already enforces.
 
-### FastAPI-specific
+### Only when the project uses FastAPI
+
+```toml
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = [
+    "fastapi.Depends", "fastapi.Query", "fastapi.Path",
+    "fastapi.Body", "fastapi.Header", "fastapi.Cookie",
+    "fastapi.File", "fastapi.Form", "fastapi.Security",
+]
+```
 
 `flake8-bugbear.extend-immutable-calls` lists the FastAPI dependency markers. Without it, every `Depends(get_db)` in a default argument trips `B008` (function-call-in-default-argument).
 

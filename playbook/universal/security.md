@@ -4,6 +4,7 @@ scope: universal
 tier: baseline
 summary: "semgrep (SAST) + trivy fs/image scanning in CI"
 targets: [".github/workflows/security.yml", ".trivyignore.yaml"]
+adopt_when: "the repo has source code or dependencies to scan"
 ---
 
 # Security Scanning
@@ -14,7 +15,7 @@ Three scanners running on every PR + weekly cron, results uploaded as SARIF to G
 
 1. **semgrep** — SAST against curated rule packs.
 2. **trivy fs** — vuln + secret scan of dependencies and the filesystem.
-3. **trivy image** — vuln scan of built container images.
+3. **trivy image** — vuln scan of built container images, in repos that build one.
 
 ## Why
 
@@ -78,6 +79,13 @@ jobs:
         with:
           sarif_file: trivy-fs.sarif
           category: trivy-fs
+```
+
+### Only when the repo builds a container image
+
+Add this job under `jobs:`:
+
+```yaml
   trivy-image:
     runs-on: ubuntu-latest
     steps:
@@ -96,6 +104,42 @@ jobs:
         with:
           sarif_file: trivy-image.sarif
           category: trivy-image
+```
+
+### Only when the repo is private without GitHub Advanced Security
+
+Code scanning rejects every SARIF upload there (`Code scanning is not enabled`). Check with `gh api repos/<owner>/<repo> --jq '[.private, .security_and_analysis]'`: private, with no `enabled` status for `advanced_security` or `code_security`, means this block. Use it in place of the main block's `permissions:` and `jobs:`. The scans gate on exit codes and findings stay in the job logs.
+
+```yaml
+permissions:
+  contents: read
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep:X.Y.Z # pin to latest stable
+    steps:
+      - uses: actions/checkout@v7
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - run: semgrep ci --exclude-rule=yaml.github-actions.security.github-actions-mutable-action-tag.github-actions-mutable-action-tag
+        env:
+          SEMGREP_RULES: >-
+            p/python
+            p/secrets
+  trivy-fs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_INCLUDE_DEV_DEPS: 'true'
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: table
+          exit-code: '1'
+          severity: CRITICAL,HIGH,MEDIUM
+          ignore-unfixed: true
 ```
 
 ### Ignoring CVEs (`.trivyignore.yaml`)
@@ -120,6 +164,5 @@ Trivy auto-detects it at the scan root. Add `expired_at: YYYY-MM-DD` to each ent
 - `if: always()` on SARIF upload so a scan failure still uploads partial results.
 - `--exclude-rule=…github-actions-mutable-action-tag` — semgrep otherwise blocks on every `uses: …@vN` tag, including this workflow's own. Major-tag pins are deliberate policy here (Dependabot bumps them); SHA pinning isn't worth the churn — except `trivy-action`, which is SHA-pinned because its tags were force-pushed to malware on 2026-03-19 (GHSA-69fq-xp46-6x23). Dependabot still bumps the SHA + version comment.
 - `actions: read` is required by `upload-sarif` on **private** repos (it reads the workflow run); without it the upload fails with `Resource not accessible by integration`.
-- **Code scanning needs a public repo or GitHub Advanced Security.** On a private repo without GHAS, every upload fails with `Code scanning is not enabled`. Either make the repo public, or drop the `upload-sarif` steps and gate on exit codes: `semgrep ci` (no `--sarif`) already exits 1 on blocking findings; give trivy `format: table` + `exit-code: '1'`. Findings then live in job logs, not the Security tab.
+- **Code scanning needs a public repo or GitHub Advanced Security.** A private repo without it uses the exit-code block under Config; findings then live in job logs, not the Security tab.
 - **Kubernetes / Kustomize GitOps repos: set `scanners: vuln,secret` (drop `misconfig`) on `trivy-fs`.** Trivy's raw-file `misconfig` scanner false-positives on Kustomize strategic-merge patches (partial `Deployment` fragments are flagged for default security contexts such as `KSV-0118`) and floods on vendored upstream operator manifests (Argo CD, cert-manager, ESO ClusterRoles). Dropping `misconfig` keeps `trivy-fs` scanning for leaked secrets and vulnerable dependencies without silencing rules repo-wide in `.trivyignore.yaml`. If you want K8s policy checks, run them against `rendered/` manifests (e.g. a non-blocking policy job) rather than raw overlay patches.
-- **Omit `trivy-image`** in repos that do not build container images.

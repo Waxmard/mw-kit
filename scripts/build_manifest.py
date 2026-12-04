@@ -98,6 +98,25 @@ def load_pages() -> list[dict[str, Any]]:
     return pages
 
 
+def _check_adopt_when(rel: str, fm: dict[str, Any], scope: object) -> list[str]:
+    adopt_when = fm.get("adopt_when")
+    if adopt_when is not None and (
+        not isinstance(adopt_when, str) or not adopt_when.strip()
+    ):
+        return [f"{rel}: 'adopt_when' must be a non-empty string"]
+    if (
+        adopt_when is None
+        and scope == "universal"
+        and not as_list(fm.get("detect"))
+        and not as_list(fm.get("detect_content"))
+    ):
+        return [
+            f"{rel}: universal page with no 'detect' is offered to every repo; "
+            "add 'adopt_when: \"<repo condition that makes the tool needed>\"'"
+        ]
+    return []
+
+
 def _validate_page_meta(md: Path, rel: str, text: str, playbook_dir: Path) -> list[str]:
     errors: list[str] = []
     try:
@@ -129,6 +148,7 @@ def _validate_page_meta(md: Path, rel: str, text: str, playbook_dir: Path) -> li
             isinstance(t, str) and bool(t.strip()) for t in targets
         ):
             errors.append(f"{rel}: 'targets' must be a list of non-empty strings")
+        errors += _check_adopt_when(rel, fm, scope)
 
     readme = md.parent / "README.md"
     if not readme.exists():

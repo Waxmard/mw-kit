@@ -2,39 +2,38 @@
 tool: pytest
 scope: python
 tier: baseline
-summary: "pytest + pytest-cov config and coverage gating"
+summary: "pytest config; coverage and async settings only where a repo uses them"
 targets: ["pyproject.toml"]
 detect: ["**/*.py"]
 ---
 
-# pytest + coverage
+# pytest
 
 ## What
 
-[pytest](https://docs.pytest.org/) for tests, `pytest-cov` for coverage.
+[pytest](https://docs.pytest.org/) for tests; `pytest-cov` for coverage in repos that run it.
 
 ## Config
 
 ```toml
 [dependency-groups]
-dev = [
-    "pytest",
-    "pytest-asyncio",
-    "pytest-cov",
-    "httpx",
-    "aiosqlite",
-]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+```
+
+### Only when a command runs coverage
+
+A Makefile target, CI step, hook, or pytest `addopts` passes `--cov`. Without one, the dependency and both tables are never read; leave them out.
+
+```toml
+[dependency-groups]
+dev = ["pytest-cov"]
 
 [tool.coverage.run]
 source = ["app"]
-concurrency = ["greenlet", "thread"]
-omit = [
-    "app/__init__.py",
-    "app/main.py",
-    "app/settings.py",
-    "app/db/database.py",
-    "app/*/__init__.py",
-]
 
 [tool.coverage.report]
 exclude_lines = [
@@ -45,12 +44,30 @@ exclude_lines = [
     "if __name__ == .__main__.:",
     "if TYPE_CHECKING:",
 ]
+```
+
+### Only when tests are async (FastAPI / SQLAlchemy services)
+
+```toml
+[dependency-groups]
+dev = ["pytest-asyncio", "httpx", "aiosqlite"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-testpaths = ["tests"]
-pythonpath = ["."]
+```
+
+When the coverage block also applies, add to `[tool.coverage.run]`:
+
+```toml
+concurrency = ["greenlet", "thread"]
+omit = [
+    "app/__init__.py",
+    "app/main.py",
+    "app/settings.py",
+    "app/db/database.py",
+    "app/*/__init__.py",
+]
 ```
 
 ### Omit list

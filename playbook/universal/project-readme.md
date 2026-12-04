@@ -4,6 +4,7 @@ scope: universal
 tier: baseline
 summary: "Project README: purpose, runnable commands, and layout"
 targets: ["README.md"]
+adopt_when: "always"
 ---
 
 # Project README

@@ -30,6 +30,7 @@ def _write_page(
             "tier: optional\n"
             'summary: "Example tool"\n'
             'targets: ["tool.toml"]\n'
+            'adopt_when: "the repo uses tool"\n'
             "---\n"
         )
     page = scope_dir / name
@@ -117,3 +118,23 @@ def test_fenced_semver_rules(tmp_path: Path) -> None:
     _write_page(tmp_path, body='\n```toml\nruff = "1.2.3"\n```\n')
     errors = build_manifest.validate_playbook(tmp_path)
     assert any("hardcoded semver '1.2.3'" in e for e in errors)
+
+
+def test_universal_page_without_detect_needs_adopt_when(tmp_path: Path) -> None:
+    frontmatter = (
+        "---\ntool: tool\nscope: universal\ntier: baseline\n"
+        'summary: "x"\ntargets: []\n{extra}---\n'
+    )
+    _write_page(tmp_path, frontmatter=frontmatter.format(extra=""))
+    assert any("adopt_when" in e for e in build_manifest.validate_playbook(tmp_path))
+
+    _write_page(
+        tmp_path, frontmatter=frontmatter.format(extra='detect: ["tool.toml"]\n')
+    )
+    assert build_manifest.validate_playbook(tmp_path) == []
+
+    _write_page(
+        tmp_path,
+        frontmatter=frontmatter.format(extra='adopt_when: "the repo ships releases"\n'),
+    )
+    assert build_manifest.validate_playbook(tmp_path) == []

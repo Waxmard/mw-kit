@@ -4,6 +4,7 @@ scope: universal
 tier: baseline
 summary: "Required reviewers auto-assigned per path"
 targets: [".github/CODEOWNERS"]
+adopt_when: "two or more people have write access to the repo"
 ---
 
 # CODEOWNERS

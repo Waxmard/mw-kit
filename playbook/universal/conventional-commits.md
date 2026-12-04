@@ -4,6 +4,7 @@ scope: universal
 tier: baseline
 summary: "Commit message format feeding release tooling"
 targets: []
+adopt_when: "always"
 ---
 
 # Conventional Commits

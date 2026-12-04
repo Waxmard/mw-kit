@@ -4,6 +4,7 @@ scope: universal
 tier: baseline
 summary: "release-please: PR-driven versioning + changelog on GitHub"
 targets: ["release-please-config.json", ".release-please-manifest.json", ".github/workflows/release-please.yml"]
+adopt_when: "the repo ships versions someone consumes: a published package, a deployed or distributed app, or existing release tags"
 ---
 
 # Releases on GitHub: release-please

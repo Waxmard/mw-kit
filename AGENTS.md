@@ -47,12 +47,20 @@ Every `playbook/<scope>/<tool>.md` page has two halves, and both matter:
    in a consumer repo; `[]` when none). Optional keys: `detect` (path globs that
    signal relevance), `detect_content` (regexes matched against YAML file bodies —
    for repo classes with no path marker, e.g. plain-YAML k8s keyed on `^kind:`).
+   `adopt_when` is one sentence naming the repo condition that makes the tool
+   needed, or `always`. It is required on `universal` pages with no `detect`,
+   which are offered to every repo; `tooling-sync` does not offer a page whose
+   condition fails.
 2. **Body** — sections `## What`, `## Why`, `## Config`, `## Gotchas` (pages add
    `## Commands`, `## Lefthook`, etc. as needed). `## Accepted alternative` names a
    tool a repo may already run instead; `tooling-sync` leaves such a repo on it, and
    new repos start on the page's tool. The `## Config` block is the
    **canonical config**: the literal snippet that `tooling-sync` diffs a repo's
    actual config against. Keep it copy-pasteable and current.
+   Config only some in-scope repos need goes in a `### Only when <condition>`
+   subsection of `## Config` with its own block; `tooling-sync` compares and
+   applies it only where the condition holds. Per-ecosystem entries of one file
+   (Dependabot blocks, lefthook commands) stay in the main block.
 
 **Never hardcode versions** of runtimes, tools, images or packages in playbook
 snippets; they rot. Tools/packages: use a `vX.Y.Z` / `X.Y.Z` placeholder plus a

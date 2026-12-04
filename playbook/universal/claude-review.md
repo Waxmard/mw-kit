@@ -4,6 +4,7 @@ scope: universal
 tier: optional
 summary: "Optional Claude Code review on every non-draft pull request"
 targets: [".github/workflows/claude.yml"]
+adopt_when: "changes land through pull requests on GitHub"
 ---
 
 # Claude review on pull requests

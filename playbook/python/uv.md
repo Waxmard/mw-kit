@@ -42,7 +42,7 @@ requires-python = ">=3.X"   # newest stable Python; only broaden for a published
 dependencies = ["fastapi"]
 
 [dependency-groups]
-dev = ["pytest", "pytest-cov", "mypy", "ruff"]
+dev = ["pytest", "mypy", "ruff"]
 
 [tool.uv]
 preview-features = ["audit-command"]  # preview feature; requires recent uv

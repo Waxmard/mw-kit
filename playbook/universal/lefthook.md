@@ -4,6 +4,7 @@ scope: universal
 tier: baseline
 summary: "Git hooks with autofix + restage (stage_fixed)"
 targets: ["lefthook.yml"]
+adopt_when: "the repo has a formatter, linter, or typechecker that can run on staged files"
 ---
 
 # lefthook

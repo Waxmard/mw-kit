@@ -34,7 +34,7 @@ Machine-readable index of every playbook page. Source of truth = each page's YAM
 | Tool | Tier | Summary | Targets | Detect | Page |
 |---|---|---|---|---|---|
 | `mypy` | baseline | Static type checker, strict mode | `pyproject.toml` | `**/*.py` | [python/mypy.md](python/mypy.md) |
-| `pytest` | baseline | pytest + pytest-cov config and coverage gating | `pyproject.toml` | `**/*.py` | [python/pytest.md](python/pytest.md) |
+| `pytest` | baseline | pytest config; coverage and async settings only where a repo uses them | `pyproject.toml` | `**/*.py` | [python/pytest.md](python/pytest.md) |
 | `ruff` | baseline | Lint + format (replaces flake8 + isort + black + bandit-partial) | `pyproject.toml` | `**/*.py` | [python/ruff.md](python/ruff.md) |
 | `tach` | optional | Enforce Python module dependency boundaries and forbid cycles | `tach.toml` | `pyproject.toml`, `**/*.py` | [python/tach.md](python/tach.md) |
 | `uv` | baseline | Fast Python package manager + venv + lockfile | `pyproject.toml`, `uv.lock` | `pyproject.toml`, `**/*.py` | [python/uv.md](python/uv.md) |
