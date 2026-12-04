@@ -65,3 +65,48 @@ def test_keep_list(checker: ModuleType) -> None:
     assert not kept("<!-- svelte-ignore a11y_click_events_have_key_events -->")
     assert not kept("// biome-ignore lint/style/noNonNullAssertion: x")
     assert not kept("// eslint-disable-next-line no-empty")
+
+
+DOCSTRING_SOURCE = (
+    '"""module"""\n'
+    "\n"
+    "\n"
+    "class Thing:\n"
+    '    """class"""\n'
+    "\n"
+    "    def method(self):\n"
+    '        """method"""\n'
+    '        return "a string, not a docstring"\n'
+    "\n"
+    "\n"
+    "async def later():\n"
+    "    value = 1\n"
+    '    """not the first statement"""\n'
+    "    return value\n"
+)
+
+
+def test_python_docstrings_are_reported(checker: ModuleType) -> None:
+    found = checker.disallowed_docstrings
+    assert found(Path("./pkg/mod.py"), DOCSTRING_SOURCE) == [1, 5, 8]
+    assert found(Path("pkg/mod.ts"), DOCSTRING_SOURCE) == []
+
+
+def test_allowed_docstrings_pass(
+    checker: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        checker,
+        "ALLOWED_DOCSTRINGS",
+        frozenset({"pkg/mod.py:<module>", "pkg/mod.py:method"}),
+    )
+    assert checker.disallowed_docstrings(Path("pkg/mod.py"), DOCSTRING_SOURCE) == [5]
+
+
+def test_docstring_dirs_are_exempt(
+    checker: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(checker, "DOCSTRING_DIRS", ("pkg/",))
+    found = checker.disallowed_docstrings
+    assert found(Path("pkg/mod.py"), DOCSTRING_SOURCE) == []
+    assert found(Path("other/mod.py"), DOCSTRING_SOURCE) == [1, 5, 8]

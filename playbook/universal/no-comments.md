@@ -2,7 +2,7 @@
 tool: no-comments
 scope: universal
 tier: optional
-summary: "Block code comments and unapproved lint suppressions with a small keep-list"
+summary: "Block code comments, Python docstrings and unapproved lint suppressions with a small keep-list"
 targets: ["scripts/check-comments.py", "eslint.config.js"]
 detect: ["**/*.{ts,tsx,js,jsx,svelte,vue,py}"]
 ---
@@ -11,7 +11,7 @@ detect: ["**/*.{ts,tsx,js,jsx,svelte,vue,py}"]
 
 ## What
 
-A dependency-free Python script (`scripts/check-comments.py`) that blocks inline comments and unapproved lint/type suppressions across Python, JS/TS and Svelte files, allowing only a tight 6-item keep-list. Repos that already lint with ESLint use the inline rule under "ESLint repos" instead and do not install the script.
+A dependency-free Python script (`scripts/check-comments.py`) that blocks inline comments and unapproved lint/type suppressions across Python, JS/TS and Svelte files, allowing only a tight 6-item keep-list. It also fails Python module, class and function docstrings unless the file or the docstring is listed. Repos that already lint with ESLint use the inline rule under "ESLint repos" instead and do not install the script.
 
 ## Why
 
@@ -27,6 +27,7 @@ A dependency-free Python script (`scripts/check-comments.py`) that blocks inline
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import ast
 import io
 import re
 import subprocess
@@ -46,6 +47,8 @@ SUPPRESSION_RE = re.compile(
     r"|@ts-expect-error|#\s*noqa\b|#\s*type:\s*ignore\b)"
 )
 ALLOWED_SUPPRESSIONS: set[str] = set()
+DOCSTRING_DIRS: tuple[str, ...] = ()
+ALLOWED_DOCSTRINGS: frozenset[str] = frozenset()
 TARGET_SUFFIXES = frozenset(
     {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".svelte"}
 )
@@ -76,6 +79,10 @@ CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
 MESSAGE = (
     "disallowed comment; delete narration or encode the constraint in a type, "
     "lint, or test"
+)
+DOCSTRING_MESSAGE = (
+    "disallowed docstring; delete it, or rename the function, class or test so "
+    "the name says it"
 )
 
 
@@ -204,6 +211,21 @@ def comments_in(path: Path, text: str) -> list[tuple[int, str]]:
     return scan_js_comments(text)
 
 
+def disallowed_docstrings(path: Path, text: str) -> list[int]:
+    rel = path.as_posix()
+    if path.suffix != ".py" or rel.startswith(DOCSTRING_DIRS):
+        return []
+    return [
+        node.body[0].lineno
+        for node in ast.walk(ast.parse(text))
+        if isinstance(
+            node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+        )
+        and ast.get_docstring(node, clean=False) is not None
+        and f"{rel}:{getattr(node, 'name', '<module>')}" not in ALLOWED_DOCSTRINGS
+    ]
+
+
 def iter_target_files(args: list[str]) -> list[Path]:
     names = args or subprocess.run(
         ["git", "ls-files", "-z"], capture_output=True, text=True, check=True
@@ -216,10 +238,14 @@ def main() -> int:
     for path in iter_target_files(sys.argv[1:]):
         if not path.is_file():
             continue
-        for line, comment in comments_in(path, path.read_text(encoding="utf-8")):
+        text = path.read_text(encoding="utf-8")
+        for line, comment in comments_in(path, text):
             if not is_kept(comment):
                 print(f"{path}:{line}: {MESSAGE}", file=sys.stderr)
                 failed = True
+        for line in disallowed_docstrings(path, text):
+            print(f"{path}:{line}: {DOCSTRING_MESSAGE}", file=sys.stderr)
+            failed = True
     return 1 if failed else 0
 
 
@@ -232,11 +258,18 @@ if __name__ == "__main__":
 1. `SPDX-License-Identifier:` / license headers.
 2. Formatter-ignore markers (`biome-ignore format:`, `prettier-ignore`).
 3. Issue or RFC links (`https://...`).
-4. Public API docstrings/JSDoc when opted in (`allow_docstrings=True`).
+4. JSDoc on public APIs when opted in (`allow_docstrings=True`). Python docstrings follow their own rule below.
 5. External-dependency workarounds tagged with an upstream URL.
 6. Deliberate-shortcut markers (`ponytail:`) that name the ceiling and the upgrade path.
 
 Shebang lines (`#!`) are always preserved. Correctness suppressions (`eslint-disable`, `biome-ignore`, `svelte-ignore`, `@ts-ignore`, `@ts-expect-error`, `# noqa`, `# type: ignore`) are always rejected unless explicitly listed in `ALLOWED_SUPPRESSIONS`.
+
+### Python docstrings
+
+A module, class or function docstring in a `.py` file fails the gate. One that repeats the name is a comment; one that states a constraint belongs in a type, a test or the name. Two settings at the top of the script make exceptions:
+
+- `DOCSTRING_DIRS`: path prefixes whose files keep every docstring, for code where a framework publishes them. Example: `("app/api/endpoints/",)` for FastAPI handlers, whose docstrings render in the OpenAPI docs.
+- `ALLOWED_DOCSTRINGS`: single exceptions written `"<path>:<name>"`. `<name>` is the function or class name, or `<module>` for a module docstring. Example: `"app/core/fractional_index.py:generate_key_between"`.
 
 ## Lefthook
 
@@ -312,3 +345,6 @@ The two `Svelte*` visitors only fire under `svelte-eslint-parser`; drop them in 
 - Svelte: only `<script>`, `<style>` and markup comments are scanned; a `/* */` inside a `{...}` template expression is not.
 - ESLint variant: `noInlineConfig: true` is required. Without it an `eslint-disable` comment switches the rule off before the rule can report that comment.
 - ESLint variant: `svelte-eslint-parser` exposes script and `{...}` expression comments through `getAllComments()`, markup comments as `SvelteHTMLComment` nodes, and nothing for `<style>`, so style comments are matched by regex on the `SvelteStyleElement` text.
+- First run in a repo that already has docstrings: `python3 scripts/check-comments.py 2>&1 | grep 'disallowed docstring'` lists them. Delete the ones that restate a name, set `DOCSTRING_DIRS` for framework-published ones, and list the rest in `ALLOWED_DOCSTRINGS` so the gate passes.
+- `DOCSTRING_DIRS` and `ALLOWED_DOCSTRINGS` match the path as passed to the script, relative to the repo root (what `git ls-files` and Lefthook's `{staged_files}` produce). Two functions with the same name in one file share one key.
+- Docstrings are found with `ast.parse`, which uses the grammar of the `python3` running the script. A file with syntax newer than that interpreter raises `SyntaxError`; run the script with the project's interpreter there (`uv run python scripts/check-comments.py`) in the Lefthook and CI commands.

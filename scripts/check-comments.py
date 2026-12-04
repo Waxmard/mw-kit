@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import ast
 import io
 import os
 import re
@@ -20,6 +21,24 @@ SUPPRESSION_RE = re.compile(
     r"|@ts-expect-error|#\s*noqa\b|#\s*type:\s*ignore\b)"
 )
 ALLOWED_SUPPRESSIONS: set[str] = set()
+DOCSTRING_DIRS: tuple[str, ...] = ()
+ALLOWED_DOCSTRINGS: frozenset[str] = frozenset(
+    {
+        "scripts/build_manifest.py:<module>",
+        "scripts/build_manifest.py:combined_detect",
+        "scripts/build_manifest.py:parse_frontmatter",
+        "scripts/scope.py:<module>",
+        "scripts/scope.py:annotate_state",
+        "scripts/scope.py:detect_content_matches",
+        "scripts/scope.py:detect_matches",
+        "scripts/scope.py:expand_braces",
+        "scripts/scope.py:load_state",
+        "scripts/scope.py:nested_target_warnings",
+        "scripts/scope.py:page_changed_since",
+        "scripts/scope.py:resolve_target",
+        "tests/test_scope.py:<module>",
+    }
+)
 TARGET_SUFFIXES = frozenset(
     {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".svelte"}
 )
@@ -64,6 +83,10 @@ CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
 MESSAGE = (
     "disallowed comment; delete narration or encode the constraint in a type, "
     "lint, or test"
+)
+DOCSTRING_MESSAGE = (
+    "disallowed docstring; delete it, or rename the function, class or test so "
+    "the name says it"
 )
 
 
@@ -192,6 +215,21 @@ def comments_in(path: Path, text: str) -> list[tuple[int, str]]:
     return scan_js_comments(text)
 
 
+def disallowed_docstrings(path: Path, text: str) -> list[int]:
+    rel = path.as_posix()
+    if path.suffix != ".py" or rel.startswith(DOCSTRING_DIRS):
+        return []
+    return [
+        node.body[0].lineno
+        for node in ast.walk(ast.parse(text))
+        if isinstance(
+            node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+        )
+        and ast.get_docstring(node, clean=False) is not None
+        and f"{rel}:{getattr(node, 'name', '<module>')}" not in ALLOWED_DOCSTRINGS
+    ]
+
+
 def iter_target_files(args: list[str]) -> list[Path]:
     if args:
         return [Path(raw) for raw in args if Path(raw).suffix in TARGET_SUFFIXES]
@@ -210,10 +248,14 @@ def main() -> int:
     for path in iter_target_files(sys.argv[1:]):
         if not path.is_file():
             continue
-        for line, comment in comments_in(path, path.read_text(encoding="utf-8")):
+        text = path.read_text(encoding="utf-8")
+        for line, comment in comments_in(path, text):
             if not is_kept(comment):
                 print(f"{path}:{line}: {MESSAGE}", file=sys.stderr)
                 failed = True
+        for line in disallowed_docstrings(path, text):
+            print(f"{path}:{line}: {DOCSTRING_MESSAGE}", file=sys.stderr)
+            failed = True
     return 1 if failed else 0
 
 
