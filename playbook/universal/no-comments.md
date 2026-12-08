@@ -89,10 +89,8 @@ DOCSTRING_MESSAGE = (
 def is_kept(comment: str, *, allow_docstrings: bool = False) -> bool:
     if comment.startswith("#!"):
         return True
-    if SUPPRESSION_RE.search(comment) and not any(
-        a in comment for a in ALLOWED_SUPPRESSIONS
-    ):
-        return False
+    if SUPPRESSION_RE.search(comment):
+        return any(a in comment for a in ALLOWED_SUPPRESSIONS)
     body = comment.removeprefix("<!--").lstrip("#/").lstrip("*").strip()
     if body.startswith(KEEP_PREFIXES) or URL_RE.search(body):
         return True

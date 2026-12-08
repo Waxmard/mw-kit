@@ -67,6 +67,14 @@ def test_keep_list(checker: ModuleType) -> None:
     assert not kept("// eslint-disable-next-line no-empty")
 
 
+def test_listed_suppression_is_kept(
+    checker: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(checker, "ALLOWED_SUPPRESSIONS", {"noqa: S603"})
+    assert checker.is_kept("# noqa: S603")
+    assert not checker.is_kept("# noqa: S607")
+
+
 DOCSTRING_SOURCE = (
     '"""module"""\n'
     "\n"
