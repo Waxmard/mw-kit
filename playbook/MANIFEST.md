@@ -26,7 +26,7 @@ Machine-readable index of every playbook page. Source of truth = each page's YAM
 | `no-comments` | optional | Block code comments, Python docstrings and unapproved lint suppressions with a small keep-list | `scripts/check-comments.py`, `eslint.config.js` | `**/*.{ts,tsx,js,jsx,svelte,vue,py}` | [universal/no-comments.md](universal/no-comments.md) |
 | `readme` | baseline | Project README: purpose, runnable commands, and layout | `README.md` | — | [universal/project-readme.md](universal/project-readme.md) |
 | `releases-github` | baseline | release-please: PR-driven versioning + changelog on GitHub | `release-please-config.json`, `.release-please-manifest.json`, `.github/workflows/release-please.yml` | — | [universal/releases-github.md](universal/releases-github.md) |
-| `security` | baseline | semgrep (SAST) + trivy fs/image scanning in CI | `.github/workflows/security.yml`, `.trivyignore.yaml` | — | [universal/security.md](universal/security.md) |
+| `security` | baseline | semgrep (SAST) + trivy fs/image scanning in CI | `.github/workflows/security.yml` | — | [universal/security.md](universal/security.md) |
 | `verify-loop` | optional | Per-task agent drive of changed user-facing behavior, once after the last edit, with saved evidence | `.agents/skills/verify-*/SKILL.md`, `AGENTS.md` | `.agents/skills/verify-*/SKILL.md` | [universal/verify-loop.md](universal/verify-loop.md) |
 
 ## python

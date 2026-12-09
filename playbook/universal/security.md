@@ -3,7 +3,7 @@ tool: security
 scope: universal
 tier: baseline
 summary: "semgrep (SAST) + trivy fs/image scanning in CI"
-targets: [".github/workflows/security.yml", ".trivyignore.yaml"]
+targets: [".github/workflows/security.yml"]
 adopt_when: "the repo has source code or dependencies to scan"
 ---
 
@@ -142,15 +142,9 @@ jobs:
           ignore-unfixed: true
 ```
 
-### Ignoring CVEs (`.trivyignore.yaml`)
+### Only when the repo suppresses a Trivy finding
 
-`.trivyignore.yaml`:
-
-```yaml
-vulnerabilities: []
-```
-
-Trivy auto-detects it at the scan root. Add `expired_at: YYYY-MM-DD` to each entry so temporary suppressions re-alert.
+Do not ship an empty `.trivyignore.yaml`. Only when suppressing an unfixable CVE or confirmed false positive, create `.trivyignore.yaml` at the scan root with `statement` and `expired_at` (`YYYY-MM-DD`) entries so temporary suppressions re-alert automatically if unaddressed. Trivy auto-detects it when present.
 
 ## Gotchas
 
