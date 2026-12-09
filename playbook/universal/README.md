@@ -20,3 +20,4 @@ Tooling decisions applicable to every project regardless of language.
 - [no-comments.md](./no-comments.md) — zero-comment, docstring and lint-suppression gate with a small keep-list
 - [verify-loop.md](./verify-loop.md) — optional per-task agent drive of changed behavior
 - [project-readme.md](./project-readme.md) — project README: purpose, runnable commands, and layout
+- [agents-md.md](./agents-md.md) — root AGENTS.md: standing agent instructions with real commands and repo rules

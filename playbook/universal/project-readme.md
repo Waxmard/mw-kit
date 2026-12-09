@@ -17,7 +17,7 @@ Every repo needs a root `README.md` covering what the project is, how to run and
 
 - First file humans and agents open; missing or default-scaffold READMEs force guesswork on setup and test commands.
 - Runnable commands with `# what you get back` comments and a compact layout stay accurate without padding.
-- Distinct from `AGENTS.md`, which holds standing agent instructions (see [doc-budgets](./doc-budgets.md)).
+- Distinct from `AGENTS.md`, which holds standing agent instructions (see [agents-md](./agents-md.md)).
 
 ## Config
 
