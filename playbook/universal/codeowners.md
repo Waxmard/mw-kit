@@ -42,3 +42,4 @@ To block merges on owner approval, set `require_code_owner_review: true` in the 
 - Owners without write access are **silently
   ignored**. Prefer teams/groups (`@org/team`) over individuals so one absence doesn't block merges.
 - Own the `CODEOWNERS` file itself, or anyone can reroute review in the same PR.
+- **Single-team repos need only `*`.** Omit narrower path rules (`/backend/`, `/frontend/`, `*.tf`, `/.github/CODEOWNERS`) when every path has the same owners: `*` already covers `.github/CODEOWNERS` and every directory, so duplicate rules only add maintenance overhead.
