@@ -11,12 +11,11 @@ adopt_when: "always"
 
 ## What
 
-Every repo needs a root `AGENTS.md` holding the standing instructions an agent needs before its first edit: what the repo is, the commands that check a change, and the rules a linter or test cannot enforce. A `CLAUDE.md` next to it contains only the line `@AGENTS.md`, so both file names load the same text.
+Every repo needs a root `AGENTS.md` holding the standing instructions an agent needs before its first edit: what the repo is, the commands that check a change, and the rules a linter or test cannot enforce.
 
 ## Why
 
 - Agents load this file every session. Without it they guess the check commands and repeat mistakes the repo already knows about.
-- One file read by every agent tool avoids instructions drifting between `AGENTS.md` and `CLAUDE.md`.
 - Distinct from `README.md`, which is written for people (see [project-readme](./project-readme.md)). Size is capped by [doc-budgets](./doc-budgets.md).
 
 ## Config
@@ -43,22 +42,14 @@ Every repo needs a root `AGENTS.md` holding the standing instructions an agent n
 - <A repo rule no linter, type, or test enforces. Omit the section when there are none.>
 ~~~~
 
-`CLAUDE.md`:
-
-```markdown
-@AGENTS.md
-```
-
 ### Comparison and drift rules
 
-- **Absent root `AGENTS.md`, no root `CLAUDE.md`:** classify `❌ missing (baseline)`. When applying, populate the template from real repo manifests (`Makefile`, `pyproject.toml`, `package.json`, `.github/workflows/ci.yml`) and create `CLAUDE.md` with the `@AGENTS.md` line.
-- **Absent root `AGENTS.md`, root `CLAUDE.md` holds the instructions:** classify `⚠️ drift`. When applying, move the `CLAUDE.md` content to `AGENTS.md` unchanged and replace `CLAUDE.md` with the `@AGENTS.md` line.
+- **Absent root `AGENTS.md`:** classify `❌ missing (baseline)`. When applying, populate the template from real repo manifests (`Makefile`, `pyproject.toml`, `package.json`, `.github/workflows/ci.yml`).
 - **Present root `AGENTS.md`:** classify `⚠️ drift` **only** when:
   1. The file is empty.
   2. It names no command that checks a change.
   3. Documented commands or paths contradict the repo's actual manifests or scripts.
-  4. A root `CLAUDE.md` exists with instructions of its own instead of the `@AGENTS.md` line.
-- **Otherwise:** classify `✅ match`. Do not flag `⚠️ drift` to reorder or reformat an existing file, and do not flag a missing `CLAUDE.md` when `AGENTS.md` is present.
+- **Otherwise:** classify `✅ match`. Do not flag `⚠️ drift` to reorder or reformat an existing file.
 
 ## Gotchas
 
