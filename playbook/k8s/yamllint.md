@@ -31,7 +31,6 @@ without it yamllint's default floods on every Kubernetes manifest (see Gotchas):
 ```yaml
 # Relaxed yamllint config for Kubernetes / Argo CD manifests.
 extends: default
-ignore-from-file: .gitignore
 
 rules:
   document-start: disable # k8s manifests routinely omit the leading ---
@@ -46,6 +45,16 @@ rules:
   truthy:
     check-keys: false # allow keys like `on:` without truthy warnings
 ```
+
+### Only when the repo has a `.gitignore`
+
+Add at top level of `.yamllint` so ignored build/rendered directories are skipped:
+
+```yaml
+ignore-from-file: .gitignore
+```
+
+`yamllint` fails fatally (`FileNotFoundError`) if `ignore-from-file` names a file that does not exist, so omit it in repos without `.gitignore`.
 
 ### Lefthook
 
@@ -106,3 +115,4 @@ Zero-install alternatives: `uvx yamllint -c .yamllint .` or container image `cyt
   annotation URLs blow past any sane column limit. Warnings don't fail CI (yamllint
   exits non-zero only on errors unless you pass `--strict`), so leave them visible
   without blocking.
+- **`ignore-from-file: .gitignore` requires `.gitignore` to exist.** Unlike git, `yamllint` does not silently skip a missing ignore file — it aborts with `FileNotFoundError: [Errno 2] No such file or directory: '.gitignore'`. Only include the key in repos that commit a `.gitignore`.
