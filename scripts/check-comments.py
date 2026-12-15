@@ -49,6 +49,7 @@ SKIP_DIRS = frozenset(
         "venv",
         "node_modules",
         "__pycache__",
+        ".cache",
         ".mypy_cache",
         ".ruff_cache",
         ".pytest_cache",
