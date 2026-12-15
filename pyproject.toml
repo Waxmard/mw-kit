@@ -31,7 +31,10 @@ target-version = "py39"
 docstring-code-format = true
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "PL", "S"]
+select = [
+    "E", "F", "I", "B", "UP", "SIM", "RUF", "PL", "S",
+    "C90", "BLE", "C4", "RET", "PERF",
+]
 ignore = [
     "PLR0911",  # too-many-return-statements
     "PLR0913",  # too-many-arguments
@@ -51,6 +54,9 @@ ignore = [
 
 [tool.ruff.lint.isort]
 combine-as-imports = true
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
 
 [tool.mypy]
 # mypy 2.x can't target below 3.10; the 3.9 runtime floor is guarded by ruff's

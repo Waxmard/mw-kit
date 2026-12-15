@@ -25,7 +25,10 @@ target-version = "py3X"  # newest stable Python; match requires-python
 docstring-code-format = true
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "PL", "S"]
+select = [
+    "E", "F", "I", "B", "UP", "SIM", "RUF", "PL", "S",
+    "C90", "BLE", "C4", "RET", "PERF",
+]
 ignore = [
     "PLR0911",  # too-many-return-statements
     "PLR0913",  # too-many-arguments (noisy with FastAPI Depends)
@@ -42,6 +45,9 @@ ignore = [
 
 [tool.ruff.lint.isort]
 combine-as-imports = true
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
 ```
 
 ### Rule selection
@@ -57,6 +63,11 @@ combine-as-imports = true
 | `RUF` | ruff-specific | Misc bugs + style |
 | `PL` | pylint | pylint; PLR0911/PLR0913/PLR2004 ignored in Config, rest kept |
 | `S` | bandit | Security: hardcoded passwords, subprocess shell=True, etc. |
+| `C90` | mccabe | Caps a function at complexity 10 (`max-complexity`); past that, split it |
+| `BLE` | blind-except | `except Exception` hides unrelated bugs |
+| `C4` | comprehensions | Needless `list()` / `dict()` / `set()` wrapping |
+| `RET` | return | Assign-then-return, `else` after `return` |
+| `PERF` | perflint | Loops that should be comprehensions |
 
 **Skipped on purpose**: `D` (docstrings) — too noisy, comments are a per-project call; `ANN` (annotations) — mypy already enforces.
 
@@ -89,3 +100,4 @@ Hook: see [lefthook](../universal/lefthook.md).
 - Run lint **before** format, both with `stage_fixed: true` — format may rewrite lint-fixed code, both autofix layers compose cleanly.
 - **`target-version` must match the lowest runtime, not the newest.** Code loaded by another project's interpreter (plugins, scripts loaded via `importlib`) must target *that* project's `requires-python`.
 - Do not set global `fix = true` in `[tool.ruff]` — it mutates files during CI `ruff check .`; pass `--fix` explicitly in local commands and pre-commit hooks.
+- A deliberate catch-all at a process boundary (request handler, worker loop) goes in `per-file-ignores` as `BLE001` for that file. An inline `# noqa` fails [no-comments](../universal/no-comments.md) unless it is on that checker's allow-list.

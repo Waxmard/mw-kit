@@ -117,6 +117,31 @@ def _check_adopt_when(rel: str, fm: dict[str, Any], scope: object) -> list[str]:
     return []
 
 
+def _check_frontmatter_fields(md: Path, rel: str, fm: dict[str, Any]) -> list[str]:
+    errors: list[str] = []
+    tool = fm.get("tool")
+    if not isinstance(tool, str) or not tool.strip():
+        errors.append(f"{rel}: missing or empty 'tool'")
+    scope = fm.get("scope")
+    if not isinstance(scope, str) or scope not in SCOPE_ORDER:
+        errors.append(f"{rel}: invalid 'scope' {scope!r}")
+    elif scope != md.parent.name:
+        errors.append(f"{rel}: 'scope' {scope!r} does not match dir {md.parent.name!r}")
+    tier = fm.get("tier")
+    if not isinstance(tier, str) or tier not in VALID_TIERS:
+        errors.append(f"{rel}: invalid 'tier' {tier!r}")
+    summary = fm.get("summary")
+    if not isinstance(summary, str) or not summary.strip():
+        errors.append(f"{rel}: missing or empty 'summary'")
+    targets = fm.get("targets")
+    if not isinstance(targets, list) or not all(
+        isinstance(t, str) and bool(t.strip()) for t in targets
+    ):
+        errors.append(f"{rel}: 'targets' must be a list of non-empty strings")
+    errors += _check_adopt_when(rel, fm, scope)
+    return errors
+
+
 def _validate_page_meta(md: Path, rel: str, text: str, playbook_dir: Path) -> list[str]:
     errors: list[str] = []
     try:
@@ -127,28 +152,7 @@ def _validate_page_meta(md: Path, rel: str, text: str, playbook_dir: Path) -> li
     if fm is None:
         errors.append(f"{rel}: missing or invalid frontmatter")
     else:
-        tool = fm.get("tool")
-        if not isinstance(tool, str) or not tool.strip():
-            errors.append(f"{rel}: missing or empty 'tool'")
-        scope = fm.get("scope")
-        if not isinstance(scope, str) or scope not in SCOPE_ORDER:
-            errors.append(f"{rel}: invalid 'scope' {scope!r}")
-        elif scope != md.parent.name:
-            errors.append(
-                f"{rel}: 'scope' {scope!r} does not match dir {md.parent.name!r}"
-            )
-        tier = fm.get("tier")
-        if not isinstance(tier, str) or tier not in VALID_TIERS:
-            errors.append(f"{rel}: invalid 'tier' {tier!r}")
-        summary = fm.get("summary")
-        if not isinstance(summary, str) or not summary.strip():
-            errors.append(f"{rel}: missing or empty 'summary'")
-        targets = fm.get("targets")
-        if not isinstance(targets, list) or not all(
-            isinstance(t, str) and bool(t.strip()) for t in targets
-        ):
-            errors.append(f"{rel}: 'targets' must be a list of non-empty strings")
-        errors += _check_adopt_when(rel, fm, scope)
+        errors += _check_frontmatter_fields(md, rel, fm)
 
     readme = md.parent / "README.md"
     if not readme.exists():
@@ -157,6 +161,33 @@ def _validate_page_meta(md: Path, rel: str, text: str, playbook_dir: Path) -> li
         rtext = readme.read_text()
         if f"({md.name})" not in rtext and f"(./{md.name})" not in rtext:
             errors.append(f"{rel}: not linked in {readme.relative_to(playbook_dir)}")
+    return errors
+
+
+def _semver_errors(rel: str, lineno: int, line: str) -> list[str]:
+    if "uses:" in line:
+        return []
+    errors: list[str] = []
+    pins = [(m.start(), m.end()) for m in PIN_COMMENT_RE.finditer(line)]
+    for m in SEMVER_RE.finditer(line):
+        ver = m.group(0)
+        if ver in {"0.0.0", "0.1.0"}:
+            continue
+        if any(a <= m.start() and m.end() <= b for a, b in pins):
+            continue
+        errors.append(f"{rel}:{lineno}: hardcoded semver {ver!r} in fenced block")
+    return errors
+
+
+def _link_errors(md: Path, rel: str, lineno: int, line: str) -> list[str]:
+    errors: list[str] = []
+    for m in LINK_RE.finditer(line):
+        dest = m.group(1)
+        if dest.startswith(("http://", "https://", "mailto:", "#")):
+            continue
+        target = dest.split("#", 1)[0]
+        if target and not (md.parent / target).exists():
+            errors.append(f"{rel}:{lineno}: broken relative link {dest!r}")
     return errors
 
 
@@ -175,26 +206,9 @@ def _validate_markdown_body(
             in_fence = not in_fence
             continue
         if in_fence and is_page:
-            if "uses:" in line:
-                continue
-            pins = [(m.start(), m.end()) for m in PIN_COMMENT_RE.finditer(line)]
-            for m in SEMVER_RE.finditer(line):
-                ver = m.group(0)
-                if ver in {"0.0.0", "0.1.0"}:
-                    continue
-                if any(a <= m.start() and m.end() <= b for a, b in pins):
-                    continue
-                errors.append(
-                    f"{rel}:{lineno}: hardcoded semver {ver!r} in fenced block"
-                )
+            errors += _semver_errors(rel, lineno, line)
         elif not in_fence:
-            for m in LINK_RE.finditer(line):
-                dest = m.group(1)
-                if dest.startswith(("http://", "https://", "mailto:", "#")):
-                    continue
-                target = dest.split("#", 1)[0]
-                if target and not (md.parent / target).exists():
-                    errors.append(f"{rel}:{lineno}: broken relative link {dest!r}")
+            errors += _link_errors(md, rel, lineno, line)
     return errors
 
 
