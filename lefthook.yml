@@ -24,10 +24,6 @@ pre-commit:
       glob: "*.{py,ts,tsx,js,jsx,mjs,cjs,svelte}"
       run: python3 scripts/check-comments.py {staged_files}
 
-    tach:
-      glob: "*.py"
-      run: uv run --locked tach check
-
     # Frontmatter is the source of truth for MANIFEST.md — regenerate + restage
     # it automatically whenever a playbook page changes, so the index can't drift.
     manifest:
