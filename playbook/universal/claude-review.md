@@ -13,12 +13,12 @@ adopt_when: "changes land through pull requests on GitHub"
 
 An optional workflow that runs [claude-code-action](https://github.com/anthropics/claude-code-action) on every non-draft pull request using Opus with Sonnet fallback. Claude inspects the checked-out repository with `Read`, `Grep`, `Glob`, and full git history to verify claims against real code before posting inline or top-level comments, approves when it finds no problem, and requests changes if a later push breaks a PR it already approved.
 
-Authentication is API-first (`ANTHROPIC_API_KEY`) with automatic fallback to a Claude Pro or Max OAuth token (`CLAUDE_CODE_OAUTH_TOKEN`) when the API step fails for any reason or the API key is unset, so repos configuring only one secret work unchanged. Fixed or answered `claude` threads are resolved silently through `scripts/review-threads.sh`. When `.github/workflows/claude.yml` differs from the default branch, a follow-up step logs a warning and posts one deduplicated PR comment instead of failing silently. A companion `mention` job answers `@claude` mentions on issues and pull requests using the same API-first, OAuth-fallback credential order. tooling-sync suggests the workflow once per GitHub repo and records a decline.
+Authentication is API-first: `ANTHROPIC_API_KEY` pays for reviews, which keeps them off the Pro or Max quota that interactive sessions share. A Claude Pro or Max OAuth token (`CLAUDE_CODE_OAUTH_TOKEN`) takes over when the API step fails for any reason. A repo with only one of the two secrets still works. Fixed or answered `claude` threads are resolved silently through `scripts/review-threads.sh`. When `.github/workflows/claude.yml` differs from the default branch, a follow-up step logs a warning and posts one deduplicated PR comment instead of failing silently. A companion `mention` job answers `@claude` mentions on issues and pull requests using the same API-first, OAuth-fallback credential order. tooling-sync suggests the workflow once per GitHub repo and records a decline.
 
 ## Why
 
 - A second reader for solo repos, where the ruleset in [github-settings](./github-settings.md) requires zero approvals.
-- Two-step API-first + OAuth-fallback (`claude_api` then `claude_oauth`, sharing `REVIEW_PROMPT` and `REVIEW_CLAUDE_ARGS` via job-level `env:`) burns monthly API credits first without duplicating the prompt, falls back to Pro/Max on any API step failure (with a `::warning::` so a dead key is visible), and keeps raw secrets out of job-level `env:` so `claude_oauth` never inherits an exhausted `ANTHROPIC_API_KEY`.
+- API billing first keeps automated reviews from using up the Pro or Max quota that interactive sessions need; the subscription token is only the safety net. The two steps (`claude_api` then `claude_oauth`) share `REVIEW_PROMPT` and `REVIEW_CLAUDE_ARGS` via job-level `env:` so the prompt is not duplicated, fall back on any API step failure (with a `::warning::` so a dead key is visible), and keep raw secrets out of job-level `env:` so `claude_oauth` never inherits an exhausted `ANTHROPIC_API_KEY`.
 - `scripts/review-threads.sh` lets Claude resolve its own fixed or answered threads silently instead of posting "fixed" noise comments. The job runs the default branch's copy from `/tmp`, so a PR cannot edit the script it runs with the Claude app token.
 - `--allowedTools` limits Claude to reading the repo and commenting on, reviewing, and resolving threads on this one PR: `gh pr review` is pinned to the PR number, and there is no push, merge, or access to other PRs. `gh api .../pulls/<n>/comments*` reads existing inline comments for dedupe; the thread script only lists and resolves threads.
 - `--disallowedTools "Agent"` stops Claude from handing the review to background subagents whose findings would be lost when the job ends.
@@ -262,15 +262,17 @@ esac
 Steps 1 and 2 need a repo admin.
 
 1. Install the [Claude GitHub app](https://github.com/apps/claude) on the repository.
-2. Configure at least one Actions secret (set both for API-first billing with OAuth fallback; `gh secret set` prompts for each value):
+2. Set both Actions secrets (`gh secret set` prompts for each value). Reviews then bill the API, and the subscription token is used only when the API step fails:
 
 ```bash
 gh secret set ANTHROPIC_API_KEY --repo OWNER/REPO
 gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo OWNER/REPO
 ```
 
-- `ANTHROPIC_API_KEY`: used first when set (see Gotchas for the spend limit).
-- `CLAUDE_CODE_OAUTH_TOKEN`: generated with `claude setup-token` (Pro or Max plan); used when `ANTHROPIC_API_KEY` is unset or fails.
+- `ANTHROPIC_API_KEY` (recommended): pays for every review in normal use (see Gotchas for the spend limit).
+- `CLAUDE_CODE_OAUTH_TOKEN`: generated with `claude setup-token` (Pro or Max plan). Runs the review when the API step fails. Set alone, every review spends subscription quota.
+
+On a personal account, secrets are set per repository. An organization can set both once as organization secrets.
 
 3. Merge `scripts/review-threads.sh` to the default branch with the workflow; the review job runs that copy, not the PR's.
 
