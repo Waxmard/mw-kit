@@ -25,8 +25,7 @@ load-bearing, it catches "it parsed but meant something else" bugs.
 
 ## Config
 
-`.yamllint` at repo root. The non-negotiable line is `indent-sequences: consistent` —
-without it yamllint's default floods on every Kubernetes manifest (see Gotchas):
+`.yamllint` at repo root:
 
 ```yaml
 # Relaxed yamllint config for Kubernetes / Argo CD manifests.

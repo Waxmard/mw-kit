@@ -62,9 +62,7 @@ jobs:
             '
 ```
 
-Flags that matter: `-strict` (reject unknown fields), `-ignore-missing-schemas` (don't
-fail on a CRD the catalog lacks — see Gotchas), `-summary` (one-line totals),
-`-schema-location default` (the bundled K8s schemas) plus the catalog URL.
+`-strict` rejects unknown fields.
 
 ### Helm / Kustomize — render first
 

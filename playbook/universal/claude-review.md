@@ -19,13 +19,8 @@ Authentication is API-first (`ANTHROPIC_API_KEY`) with automatic fallback to a C
 
 - A second reader for solo repos, where the ruleset in [github-settings](./github-settings.md) requires zero approvals.
 - Two-step API-first + OAuth-fallback (`claude_api` then `claude_oauth`, sharing `REVIEW_PROMPT` and `REVIEW_CLAUDE_ARGS` via job-level `env:`) burns monthly API credits first without duplicating the prompt, falls back to Pro/Max on any API step failure (with a `::warning::` so a dead key is visible), and keeps raw secrets out of job-level `env:` so `claude_oauth` never inherits an exhausted `ANTHROPIC_API_KEY`.
-- `--model opus --fallback-model sonnet` and `show_full_output: true` enable deep multi-turn call-chain tracing and inspectable Actions logs.
-- `ref: ${{ github.event.pull_request.head.sha }}` and `fetch-depth: 0` allow incremental `git diff <latest_reviewed_sha>..HEAD`, `git diff --stat`, and `git show origin/<base>:<path>` without shallow-clone failures.
-- `Read`, `Grep`, `Glob`, and read-only `git` tools alongside the evidence bar and pre-post verification gate prevent speculative findings and shallow diff-only rubber-stamps.
 - `scripts/review-threads.sh` lets Claude resolve its own fixed or answered threads silently instead of posting "fixed" noise comments. The job runs the default branch's copy from `/tmp`, so a PR cannot edit the script it runs with the Claude app token.
 - `--allowedTools` limits Claude to reading the repo and commenting on, reviewing, and resolving threads on this one PR: `gh pr review` is pinned to the PR number, and there is no push, merge, or access to other PRs. `gh api .../pulls/<n>/comments*` reads existing inline comments for dedupe; the thread script only lists and resolves threads.
-- `Notice skipped review` checks `outcome == 'success' && outputs.conclusion == ''` on `claude_api` or `claude_oauth` so workflow-validation skips never look like silent green approvals.
-- Job-scoped `concurrency` on `review` (not workflow-level) keeps `issue_comment` and `issues` mention events from colliding with PR review cancellation groups.
 - `--disallowedTools "Agent"` stops Claude from handing the review to background subagents whose findings would be lost when the job ends.
 
 ## Config
@@ -274,7 +269,7 @@ gh secret set ANTHROPIC_API_KEY --repo OWNER/REPO
 gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo OWNER/REPO
 ```
 
-- `ANTHROPIC_API_KEY`: used first when set. Configure a monthly spend limit on the Anthropic Console workspace or key so hitting the credit cap returns a billing error and triggers OAuth fallback instead of charging past the cap.
+- `ANTHROPIC_API_KEY`: used first when set (see Gotchas for the spend limit).
 - `CLAUDE_CODE_OAUTH_TOKEN`: generated with `claude setup-token` (Pro or Max plan); used when `ANTHROPIC_API_KEY` is unset or fails.
 
 3. Merge `scripts/review-threads.sh` to the default branch with the workflow; the review job runs that copy, not the PR's.

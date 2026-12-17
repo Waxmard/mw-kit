@@ -15,7 +15,7 @@ This optional recipe signs, archives, exports, and uploads an iOS app to TestFli
 
 ## Why
 
-A dedicated distribution workflow keeps signing and upload separate from local device builds. Ordinary pushes run checks and release discovery, not TestFlight uploads. Creating this playbook does not enable a consumer workflow.
+A dedicated distribution workflow keeps signing and upload separate from local device builds. Ordinary pushes run checks and release discovery, not TestFlight uploads.
 
 ## Config
 
@@ -314,5 +314,5 @@ After any failure or artifact expiration, choose **Re-run all jobs**. Do not cho
 
 - The archive uses the project's existing bundle settings and checks the app's archived bundle ID against `IOS_BUNDLE_ID`. It does not override extension bundle IDs.
 - GitHub run and attempt numbers are not globally unique across unrelated workflows. Ensure each build number advances the app's previous build number in App Store Connect.
-- The upload command follows the inspected app workflows. Confirm that the selected Xcode toolchain still supports `xcrun altool` before relying on it.
+- Confirm that the selected Xcode toolchain still supports `xcrun altool` before relying on it.
 - Upload success does not prove that TestFlight processing or installation succeeded. Check both separately in App Store Connect and on a device.

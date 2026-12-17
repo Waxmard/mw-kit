@@ -157,7 +157,6 @@ A repo that already runs [knip](https://knip.dev) keeps it: it resolves imports 
 
 - Leave files a framework reads by convention out of `CHECKED`: SvelteKit `+page.ts`, Next.js `page.tsx`, a package's public `index.ts`. Nothing imports their exports by name.
 - An export that its own file uses and its tests import passes on purpose: an internal exported for its unit test.
-- The check matches names as text. A property or local with the same name in another file hides an unused export, and `export { a }` lists are not read.
 - Add the component extension to `SOURCE_TEXT` (`svelte`, `vue`) so a use inside a component counts.
 - When tests sit beside the source, `TESTS` must match them, or a test-only export passes as used.
 - There is no inline suppression. An export kept on purpose goes behind a narrower `CHECKED`.
