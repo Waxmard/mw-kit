@@ -19,7 +19,7 @@ A bundled Release build lets you install and launch the app on a paired iPhone w
 
 ## Config
 
-On macOS, install an Xcode version compatible with the project's Capacitor release. Configure signing for the actual bundle ID and entitlements. Pair and trust the iPhone over USB when needed, and enable Developer Mode when requested. In Xcode's **Devices and Simulators**, select **Connect via network**. For routine wireless installs, keep the paired iPhone on the same Wi-Fi network as the Mac; device discovery and installation work while the screen is locked, and launching prompts the iPhone to unlock.
+On macOS, install an Xcode version compatible with the project's Capacitor release. Configure signing for the actual bundle ID and entitlements. Pair and trust the iPhone over USB when needed, and enable Developer Mode when requested. In Xcode's **Devices and Simulators**, select **Connect via network**. For routine wireless installs, keep the paired iPhone on the same Wi-Fi network as the Mac; device discovery and installation work while the screen is locked, and launching prompts the iPhone to unlock. The install step retries once after 5 seconds, because the wireless connection sometimes drops partway through.
 
 Local signing expires, so a local install is not permanent. Inspect the actual provisioning profile's expiration in Xcode and renew signing when needed.
 
@@ -46,6 +46,7 @@ Add a root `Makefile` target to build, sync, install, and launch. Keep the bundl
 
 IOS_DEVICE ?=
 IOS_BUNDLE_ID ?= com.example.myapp
+IOS_INSTALL = xcrun devicectl device install app --device "$(IOS_DEVICE)" ios/DerivedData/Build/Products/Release-iphoneos/App.app
 
 ios:
 	@test -n "$(strip $(IOS_DEVICE))" || { echo 'Set IOS_DEVICE to a paired device name or identifier.' >&2; exit 1; }
@@ -53,7 +54,7 @@ ios:
 	npx cap sync ios
 	xcrun xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath ios/DerivedData build
 	xcrun devicectl list devices --timeout 10
-	xcrun devicectl device install app --device "$(IOS_DEVICE)" ios/DerivedData/Build/Products/Release-iphoneos/App.app
+	$(IOS_INSTALL) || { echo 'Install failed; retrying once in 5 seconds.' >&2; sleep 5; $(IOS_INSTALL); }
 	xcrun devicectl device process launch --device "$(IOS_DEVICE)" "$(IOS_BUNDLE_ID)"
 ```
 
