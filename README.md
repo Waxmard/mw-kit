@@ -17,7 +17,7 @@ make setup                                    # uv sync
 python3 scripts/scope.py ~/code/some-repo     # JSON: which pages apply, which targets exist
 python3 scripts/scope.py --no-state .         # same, ignoring .tooling-sync.json decisions
 make manifest                                 # regenerate MANIFEST.md after editing frontmatter
-make ci                                       # lint, typecheck, tests, line limit
+make ci                                       # lint, typecheck, tests, line limit, doc budgets
 ```
 
 ## Layout
@@ -32,6 +32,8 @@ playbook/            one page per tool, by scope
 scripts/
   build_manifest.py  regenerates MANIFEST.md from page frontmatter
   check-line-limit.sh  per-file line cap (CI gate)
+  check-doc-budgets.sh  AGENTS.md byte budget from doc-budgets.json (CI gate)
+  review-threads.sh  lists and resolves PR review threads for claude-review
   scope.py           the deterministic half of tooling-sync
 tests/               pytest for the scripts and the page-embedded checkers
 ```

@@ -12,7 +12,7 @@ scripts in `scripts/` (the manifest generator + the skill's scope resolver). The
 
 ```bash
 make help                           # list targets
-make ci                             # lint + typecheck + test + line-limit (what CI runs)
+make ci                             # lint + typecheck + test + line-limit + doc-budgets (what CI runs)
 make manifest                       # regenerate playbook/MANIFEST.md from frontmatter
 make fmt                            # ruff autofix + format
 python3 scripts/build_manifest.py   # (what `make manifest` calls)
