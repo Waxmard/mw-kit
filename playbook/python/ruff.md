@@ -27,7 +27,7 @@ docstring-code-format = true
 [tool.ruff.lint]
 select = [
     "E", "F", "I", "B", "UP", "SIM", "RUF", "PL", "S",
-    "C90", "BLE", "C4", "RET", "PERF",
+    "C90", "BLE", "C4", "RET", "PERF", "ERA", "PGH",
 ]
 ignore = [
     "PLR0911",  # too-many-return-statements
@@ -68,6 +68,8 @@ max-complexity = 10
 | `C4` | comprehensions | Needless `list()` / `dict()` / `set()` wrapping |
 | `RET` | return | Assign-then-return, `else` after `return` |
 | `PERF` | perflint | Loops that should be comprehensions |
+| `ERA` | eradicate | Commented-out code (`ERA001`) |
+| `PGH` | pygrep-hooks | Blanket `# type: ignore` (`PGH003`) and blanket `# noqa` (`PGH004`) |
 
 **Skipped on purpose**: `D` (docstrings) — too noisy, comments are a per-project call; `ANN` (annotations) — mypy already enforces.
 
@@ -100,4 +102,4 @@ Hook: see [lefthook](../universal/lefthook.md).
 - Run lint **before** format, both with `stage_fixed: true` — format may rewrite lint-fixed code, both autofix layers compose cleanly.
 - **`target-version` must match the lowest runtime, not the newest.** Code loaded by another project's interpreter (plugins, scripts loaded via `importlib`) must target *that* project's `requires-python`.
 - Do not set global `fix = true` in `[tool.ruff]` — it mutates files during CI `ruff check .`; pass `--fix` explicitly in local commands and pre-commit hooks.
-- A deliberate catch-all at a process boundary (request handler, worker loop) goes in `per-file-ignores` as `BLE001` for that file. An inline `# noqa` fails [no-comments](../universal/no-comments.md) unless it is on that checker's allow-list.
+- A deliberate catch-all at a process boundary (request handler, worker loop) goes in `per-file-ignores` as `BLE001` for that file. Avoid inline `# noqa` / `# type: ignore` where a file-level ignore or type fix works; `PGH` rejects blanket suppressions and `RUF100` catches unused ones.

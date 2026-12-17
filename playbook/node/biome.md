@@ -54,6 +54,7 @@ Pin `@biomejs/biome` exact in devDependencies (see [package-json](package-json.m
       "suspicious": {
         "noExplicitAny": "error",
         "noImplicitAnyLet": "error",
+        "noTsIgnore": "error",
         "useIterableCallbackReturn": "error"
       },
       "style": {
@@ -72,6 +73,7 @@ Pin `@biomejs/biome` exact in devDependencies (see [package-json](package-json.m
 - `noExplicitAny: error` — push to use `unknown` or proper types.
 - `useImportType: error` — split type imports for cleaner bundles + faster builds.
 - `noNonNullAssertion: error` — ban `!`. Forces real null handling.
+- `noTsIgnore: error` — ban `@ts-ignore` (defaults to warn).
 
 Scripts: see [package-json](package-json.md).
 
@@ -104,6 +106,7 @@ export default defineConfig(
   prettier,
   svelte.configs.prettier,
   {
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     rules: {
       'no-undef': 'off',

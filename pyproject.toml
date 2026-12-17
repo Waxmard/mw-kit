@@ -32,7 +32,7 @@ docstring-code-format = true
 [tool.ruff.lint]
 select = [
     "E", "F", "I", "B", "UP", "SIM", "RUF", "PL", "S",
-    "C90", "BLE", "C4", "RET", "PERF",
+    "C90", "BLE", "C4", "RET", "PERF", "ERA", "PGH",
 ]
 ignore = [
     "PLR0911",  # too-many-return-statements
