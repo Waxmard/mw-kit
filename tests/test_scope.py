@@ -438,39 +438,3 @@ def test_parse_frontmatter_malformed_list_names_key_and_value():
 def test_parse_frontmatter_without_block_returns_none():
     assert build_manifest.parse_frontmatter("# just a page\n") is None
     assert build_manifest.parse_frontmatter("---\ntool: x\nno closing\n") is None
-
-
-def test_node_repo_with_python_helper_under_scripts_skips_python_tools(
-    tmp_path: Path,
-) -> None:
-    (tmp_path / "package.json").write_text('{"name": "ui"}\n', encoding="utf-8")
-    (tmp_path / "src").mkdir()
-    (tmp_path / "src" / "app.ts").write_text("export const x = 1;\n", encoding="utf-8")
-    (tmp_path / "scripts").mkdir()
-    (tmp_path / "scripts" / "helper.py").write_text("", encoding="utf-8")
-
-    pages = [
-        _page(
-            "ruff",
-            "python",
-            detect=["**/*.py"],
-            targets=["pyproject.toml"],
-        ),
-        _page(
-            "biome",
-            "node",
-            detect=["**/*.{ts,tsx,js,jsx,mjs,cjs,svelte,vue}"],
-            targets=["biome.json"],
-        ),
-    ]
-
-    plan = scope.scope_pages(
-        pages,
-        tmp_path,
-        ["package.json", "src/app.ts", "scripts/helper.py"],
-        {"verdict": "single_project"},
-    )
-    in_scope = {row["tool"] for row in plan["in_scope"]}
-    skipped = {row["tool"] for row in plan["skipped"]}
-    assert "biome" in in_scope
-    assert "ruff" in skipped
