@@ -14,7 +14,7 @@ Machine-readable index of every playbook page. Source of truth = each page's YAM
 |---|---|---|---|---|---|
 | `agents-md` | baseline | Root AGENTS.md: standing agent instructions with real commands and repo rules | `AGENTS.md` | — | [universal/agents-md.md](universal/agents-md.md) |
 | `ci-github` | baseline | Single-project GitHub Actions CI: lint + typecheck + test on every PR | `.github/workflows/ci.yml` | — | [universal/ci-github.md](universal/ci-github.md) |
-| `claude-review` | optional | Optional Claude Code review on every non-draft pull request | `.github/workflows/claude.yml` | — | [universal/claude-review.md](universal/claude-review.md) |
+| `claude-review` | optional | Optional Claude Code review on every non-draft pull request | `.github/workflows/claude.yml`, `scripts/review-threads.sh` | — | [universal/claude-review.md](universal/claude-review.md) |
 | `codeowners` | baseline | Required reviewers auto-assigned per path | `.github/CODEOWNERS` | — | [universal/codeowners.md](universal/codeowners.md) |
 | `conventional-commits` | baseline | Commit message format feeding release tooling | — | — | [universal/conventional-commits.md](universal/conventional-commits.md) |
 | `dependabot` | baseline | GitHub-native dependency update PRs | `.github/dependabot.yml` | — | [universal/dependabot.md](universal/dependabot.md) |
