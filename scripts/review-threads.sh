@@ -3,15 +3,16 @@ set -euo pipefail
 
 case "${1:-}" in
   list)
-    gh api graphql \
+    gh api graphql --paginate \
       -f owner="${GITHUB_REPOSITORY%/*}" \
       -f name="${GITHUB_REPOSITORY#*/}" \
-      -F number="$2" \
+      -F number="${2:?usage: $0 list <pr-number>}" \
       -f query='
-        query($owner: String!, $name: String!, $number: Int!) {
+        query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
           repository(owner: $owner, name: $name) {
             pullRequest(number: $number) {
-              reviewThreads(first: 100) {
+              reviewThreads(first: 100, after: $endCursor) {
+                pageInfo { hasNextPage endCursor }
                 nodes {
                   id
                   isResolved
@@ -29,7 +30,7 @@ case "${1:-}" in
         | {id, path, line, isOutdated, comments: [.comments.nodes[] | {author: .author.login, body}]}'
     ;;
   resolve)
-    gh api graphql -f id="$2" -f query='
+    gh api graphql -f id="${2:?usage: $0 resolve <thread-id>}" -f query='
       mutation($id: ID!) {
         resolveReviewThread(input: {threadId: $id}) { thread { isResolved } }
       }'
