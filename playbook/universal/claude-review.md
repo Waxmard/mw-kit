@@ -21,7 +21,7 @@ Authentication is API-first through Workload Identity Federation: each run excha
 - API billing first keeps automated reviews from using up the Pro or Max quota that interactive sessions need; the subscription token is only the safety net. Federation is configured once in the Claude Console and covers every repo the rule matches, so there is no long-lived API key to store, copy between repos, or rotate. The two steps (`claude_api` then `claude_oauth`) share `REVIEW_PROMPT` and `REVIEW_CLAUDE_ARGS` via job-level `env:` so the prompt is not duplicated, and fall back on any API step failure (with a `::warning::` so a broken rule is visible). They stay separate steps because `claude-code-action` skips federation when an OAuth token reaches the same step.
 - `scripts/review-threads.sh` lets Claude resolve its own fixed or answered threads silently instead of posting "fixed" noise comments.
 - The review uses the job's `GITHUB_TOKEN`, not the Claude app's token. The app's token is issued only when `claude.yml` matches the default branch, which left every PR that edits the review setup unreviewed and untestable before merge.
-- `--allowedTools` limits Claude to reading the repo and commenting on, reviewing, and resolving threads on this one PR: `gh pr comment` and `gh pr review` are pinned to the PR number, and there is no push, merge, or access to other PRs. The thread script lists every thread on the PR (resolved ones too, for dedupe) and resolves only threads on that PR.
+- `--allowedTools` limits Claude to reading the repo and commenting on, reviewing, and resolving threads on this one PR: every `gh pr` and `scripts/review-threads.sh` rule is pinned to the PR number, and there is no push, merge, or access to other PRs. The thread script lists every thread on the PR (resolved ones too, for dedupe), and its `resolve` also checks that the thread belongs to that PR.
 - `--disallowedTools "Agent"` stops Claude from handing the review to background subagents whose findings would be lost when the job ends.
 
 ## Config
@@ -71,7 +71,7 @@ jobs:
         --model opus
         --fallback-model sonnet
         --append-system-prompt "Follow the repo rules in AGENTS.md."
-        --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr comment ${{ github.event.pull_request.number }}:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr review ${{ github.event.pull_request.number }} --approve:*),Bash(gh pr review ${{ github.event.pull_request.number }} --request-changes:*),Bash(scripts/review-threads.sh:*)"
+        --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr comment ${{ github.event.pull_request.number }}:*),Bash(gh pr diff ${{ github.event.pull_request.number }}:*),Bash(gh pr view ${{ github.event.pull_request.number }}:*),Bash(gh pr review ${{ github.event.pull_request.number }} --approve:*),Bash(gh pr review ${{ github.event.pull_request.number }} --request-changes:*),Bash(scripts/review-threads.sh list ${{ github.event.pull_request.number }}:*),Bash(scripts/review-threads.sh resolve ${{ github.event.pull_request.number }}:*)"
         --disallowedTools "Agent"
       REVIEW_PROMPT: |
         REPO: ${{ github.repository }}
@@ -111,7 +111,7 @@ jobs:
         - Keep prose plain, direct, active-voice, and concise; do not use "you", rhetorical questions, praise, filler, hype words, or emoji. Use backticks for literal identifiers, paths, commands, and config keys.
 
         ## Posting and review state
-        - Use `gh pr comment` for top-level feedback only when an issue is cross-file or cannot be anchored on a changed line.
+        - Use `gh pr comment ${{ github.event.pull_request.number }}` for top-level feedback only when an issue is cross-file or cannot be anchored on a changed line.
         - Use `mcp__github_inline_comment__create_inline_comment` (with `confirmed: true`) for specific code issues on changed lines.
         - Only post GitHub comments; do not submit review text as messages.
         - For each unresolved thread whose first comment author is `github-actions`: when the finding is fixed at HEAD, or a reply answers it and the answer holds up against the code (accept plausible answers about unobservable external state such as already-applied live database migrations without arguing a second time), run `scripts/review-threads.sh resolve ${{ github.event.pull_request.number }} <thread id>` and post nothing about it.
