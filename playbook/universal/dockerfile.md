@@ -16,7 +16,6 @@ Python services build in two stages on a digest-pinned Chainguard base: a `build
 ## Why
 
 - Chainguard images are minimal and ship few CVEs, so the [security](./security.md) image scan stays quiet.
-- Pinning by digest makes builds reproducible, and dependabot bumps the digest in a PR.
 - A non-root `USER` limits what a compromised process can do, and Cloud Run and Kubernetes policies often require it.
 - Installing dependencies before copying `src/` keeps the dependency layer cached across code-only changes.
 - A missing dependency otherwise surfaces only after deploy, as an opaque Cloud Run "failed to listen on PORT" timeout. The import check turns that into an instant build failure.
@@ -152,11 +151,10 @@ CMD ["nginx", "-g", "daemon off;"]
 
 If using a private npm registry, build with `--build-arg NPM_PKG_REGISTRY=<registry host and path>` and `--secret id=npm_token,env=NPM_TOKEN`.
 
-Why this shape: a built SPA needs no Node at runtime, so the final image has less attack surface, and `npm ci --ignore-scripts` blocks install-time scripts from running in the build.
+Why this shape: `npm ci --ignore-scripts` blocks install-time scripts from running in the build.
 
 ## Gotchas
 
-- Chainguard's free tier publishes only `latest`/`latest-dev`, so pin by digest; a bare tag gives you a different base on every build.
 - Secrets go through `RUN --mount=type=secret,id=<id>`, never `ARG` (build args persist in image metadata). Pass `--secret` only when the Dockerfile mounts it.
 - nginx must listen on 8080, not 80, to run as non-root. Set `listen 8080;` in `nginx.conf`.
 - Alpine + Vite/rolldown builds need `ARG ROLLDOWN_SKIP_NATIVE_BUILD=true` in the builder stage.

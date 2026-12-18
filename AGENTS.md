@@ -12,7 +12,7 @@ scripts in `scripts/` (the manifest generator + the skill's scope resolver). The
 
 ```bash
 make help                           # list targets
-make ci                             # lint + typecheck + test + line-limit (what CI runs)
+make ci                             # lint + typecheck + test + line-limit + doc-budgets (what CI runs)
 make manifest                       # regenerate playbook/MANIFEST.md from frontmatter
 make fmt                            # ruff autofix + format
 python3 scripts/build_manifest.py   # (what `make manifest` calls)
@@ -30,11 +30,9 @@ carries a dev toolchain managed by uv: ruff + mypy (strict) + pytest. Run via
 `make` / `uv run`; `make setup` (= `uv sync`) installs it.
 
 **Local override — Python floor:** `requires-python = ">=3.9"` and
-`ruff target-version = "py39"`, *not* the playbook's newest-stable policy. Reason:
-`scripts/scope.py` is invoked by the `tooling-sync` skill via bare `python3` on
-arbitrary machines (stock macOS ships 3.9.6), so the support floor is broad like a
-published library, not a deployed app. mypy targets `3.10` only because mypy 2.x
-can't go lower; ruff guards the real 3.9 floor.
+`ruff target-version = "py39"`, overriding the playbook's newest-stable policy,
+because `scripts/scope.py` runs under bare `python3` on stock macOS. Details live in
+the `pyproject.toml` comments.
 
 ## Page structure (the core contract)
 

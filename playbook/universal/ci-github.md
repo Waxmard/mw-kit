@@ -62,9 +62,6 @@ jobs:
       - run: make ci
 ```
 
-A single-project repo with no Makefile is a normal, supported case — use the
-aggregate-script form.
-
 Add a matrix (`strategy.matrix.python-version`) only if you actually support multiple
 runtimes — otherwise it's wasted minutes.
 
@@ -88,12 +85,6 @@ use mise, use `actions/setup-node@v7` with its existing version file instead.
 When you push a fixup to a PR, the run testing the previous commit is now wasted —
 cancel it. GitHub's `concurrency` block does this: runs sharing a `group` can't overlap,
 and `cancel-in-progress` kills the older one when a newer starts.
-
-```yaml
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-```
 
 `group` keys on the ref, so each branch/PR gets its own lane — a push to one PR never
 cancels another's run. `cancel-in-progress` is gated to `pull_request` on purpose: on

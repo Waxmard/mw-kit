@@ -18,7 +18,7 @@ Settings that live on GitHub, not in the tree: merge buttons, a ruleset on the d
 - **Squash + rebase only, PR title as the squash subject.** Main stays linear and every commit subject is the Conventional Commit PR title that release-please reads. Merge commits would add noise subjects release-please ignores.
 - **Delete head branches, offer "Update branch", allow auto-merge.** [releases-github](./releases-github.md)'s `gh pr merge --auto` step fails unless this is on.
 - **Ruleset on `~DEFAULT_BRANCH`.** No deletion, no force-push, linear history, PR required (0 approvals, solo-friendly). The admin role can bypass, so an emergency direct push still works. Rulesets over classic branch protection: one JSON document, idempotent PUT, and they stack with org rulesets.
-- **Actions token read-only by default.** Workflows that need writes declare `permissions:` themselves (release-please does). Actions can't approve PRs.
+- **Actions token read-only by default.** Workflows that need writes declare `permissions:` themselves (release-please does). Actions can't approve PRs, except in a repo that runs [claude-review](./claude-review.md).
 
 ## Config
 
@@ -79,6 +79,15 @@ Once CI exists, add its job names as required checks. Append this rule to `rules
     "required_status_checks": [ { "context": "check", "integration_id": 15368 } ] } }
 ```
 
+### Only when the repo runs claude-review
+
+The [claude-review](./claude-review.md) job approves pull requests with the job's `GITHUB_TOKEN`. Use this in place of the main block's `actions/permissions/workflow` call:
+
+```bash
+gh api -X PUT "repos/$R/actions/permissions/workflow" \
+  -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true
+```
+
 ## Audit
 
 Read-only. Compare against the Config block:
@@ -97,5 +106,5 @@ gh api "repos/$R/rules/branches/$(gh api "repos/$R" --jq .default_branch)" --jq 
 - **`actor_id: 5` is the built-in admin repository role.** `current_user_can_bypass` on `GET repos/$R/rulesets/$ID` should read `always` for the owner.
 - **A ruleset `allowed_merge_methods` must include whatever the release workflow uses.** [releases-github](./releases-github.md) merges with `--rebase`.
 - **Auto-merge on a PR with nothing pending.** With 0 required approvals and no required checks, a release PR is already mergeable, and `gh pr merge --auto` may fail with "Pull request is in clean status". Add a required check, or drop `--auto` in that repo's release workflow.
-- **Private repos.** Secret scanning / push protection need GHAS — skip the `security_and_analysis` PATCH. Code scanning: see [security](./security.md) Gotchas.
+- **Private repos.** Secret scanning / push protection need GHAS — skip the `security_and_analysis` PATCH. Code scanning: see the private-without-GHAS block in [security](./security.md).
 - **Classic branch protection on an existing repo** (`GET repos/$R/branches/<b>/protection` returns 200) stacks with the ruleset. Migrate its required checks into the ruleset, then `gh api -X DELETE repos/$R/branches/<b>/protection`.

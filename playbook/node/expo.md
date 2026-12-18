@@ -21,9 +21,9 @@ The development loop supports iteration with Metro. A standalone local install l
 
 ## Config
 
-On macOS, install an Xcode version compatible with the app's Expo SDK and install CocoaPods. Configure signing for the actual bundle ID and entitlements. Pair and trust the iPhone, and enable Developer Mode when requested. For routine wireless installs, keep the paired iPhone on the same Wi-Fi network as the Mac; device discovery and installation work while the screen is locked, and launching prompts the iPhone to unlock. The install step retries once after 5 seconds, because the wireless connection sometimes drops partway through.
+On macOS, install an Xcode version compatible with the app's Expo SDK and install CocoaPods. Configure signing for the actual bundle ID and entitlements. Pair and trust the iPhone, and enable Developer Mode when requested. For wireless installs, follow the [Capacitor wireless-install guidance](./capacitor.md#config).
 
-**Protect local data before installing.** Sync or export unsynced data and retain the app's bundle and signing identity. Never uninstall the app or clear its storage to fix signing errors. Replacing a TestFlight install with a local install does not guarantee preservation of every local record. If replacement fails, stop and preserve the data before proceeding.
+**Protect local data before installing.** Follow the [Capacitor local-data guidance](./capacitor.md#config).
 
 Use `npx expo install <package>` to select SDK-compatible versions instead of independently pinning managed packages. For example, install the Expo development client:
 
@@ -122,5 +122,5 @@ make ios IOS_DEVICE="My iPhone" IOS_REUSE=1
 - Browser and shared-UI checks do not verify native modules, signing, or physical-device behavior. Keep native services in platform-specific modules when needed.
 - Edit Expo config and plugins rather than generated native files. Do not use `prebuild --clean` as routine recovery.
 - Check the standalone app on the iPhone: close Xcode and Metro, force-quit the app, and relaunch it from the home screen. Network-backed features may still require a network connection.
-- A local install does not verify TestFlight signing, upload, processing, or installation. Use the separate [GitHub TestFlight recipe](testflight-github.md) for distribution.
+- A local install does not verify TestFlight. See the [Capacitor gotcha](./capacitor.md#gotchas).
 - A failed build can print `error: the following command failed with exit code 0 but produced no further output`. It is a false Xcode message; the script filters it out, so look at the other `error:` lines.
