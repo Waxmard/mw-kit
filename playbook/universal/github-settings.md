@@ -106,5 +106,5 @@ gh api "repos/$R/rules/branches/$(gh api "repos/$R" --jq .default_branch)" --jq 
 - **`actor_id: 5` is the built-in admin repository role.** `current_user_can_bypass` on `GET repos/$R/rulesets/$ID` should read `always` for the owner.
 - **A ruleset `allowed_merge_methods` must include whatever the release workflow uses.** [releases-github](./releases-github.md) merges with `--rebase`.
 - **Auto-merge on a PR with nothing pending.** With 0 required approvals and no required checks, a release PR is already mergeable, and `gh pr merge --auto` may fail with "Pull request is in clean status". Add a required check, or drop `--auto` in that repo's release workflow.
-- **Private repos.** Secret scanning / push protection need GHAS — skip the `security_and_analysis` PATCH. Code scanning: see [security](./security.md) Gotchas.
+- **Private repos.** Secret scanning / push protection need GHAS — skip the `security_and_analysis` PATCH. Code scanning: see the private-without-GHAS block in [security](./security.md).
 - **Classic branch protection on an existing repo** (`GET repos/$R/branches/<b>/protection` returns 200) stacks with the ruleset. Migrate its required checks into the ruleset, then `gh api -X DELETE repos/$R/branches/<b>/protection`.
