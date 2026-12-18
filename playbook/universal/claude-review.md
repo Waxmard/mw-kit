@@ -13,12 +13,12 @@ adopt_when: "changes land through pull requests on GitHub"
 
 An optional workflow that runs [claude-code-action](https://github.com/anthropics/claude-code-action) on every non-draft pull request using Opus with Sonnet fallback. Claude inspects the checked-out repository with `Read`, `Grep`, `Glob`, and full git history to verify claims against real code before posting inline or top-level comments, approves when it finds no problem, and requests changes if a later push breaks a PR it already approved.
 
-Authentication is API-first: `ANTHROPIC_API_KEY` pays for reviews, which keeps them off the Pro or Max quota that interactive sessions share. A Claude Pro or Max OAuth token (`CLAUDE_CODE_OAUTH_TOKEN`) takes over when the API step fails for any reason. A repo with only one of the two secrets still works. Fixed or answered `claude` threads are resolved silently through `scripts/review-threads.sh`. When `.github/workflows/claude.yml` differs from the default branch, a follow-up step logs a warning and posts one deduplicated PR comment instead of failing silently. A companion `mention` job answers `@claude` mentions on issues and pull requests using the same API-first, OAuth-fallback credential order. tooling-sync suggests the workflow once per GitHub repo and records a decline.
+Authentication is API-first through Workload Identity Federation: each run exchanges its GitHub OIDC token for a short-lived Claude API token, so reviews bill the API with no `ANTHROPIC_API_KEY` secret in any repo and stay off the Pro or Max quota that interactive sessions share. A Claude Pro or Max OAuth token (`CLAUDE_CODE_OAUTH_TOKEN`), when set, takes over when the API step fails for any reason. Fixed or answered `claude` threads are resolved silently through `scripts/review-threads.sh`. When `.github/workflows/claude.yml` differs from the default branch, a follow-up step logs a warning and posts one deduplicated PR comment instead of failing silently. A companion `mention` job answers `@claude` mentions on issues and pull requests using the same API-first, OAuth-fallback credential order. tooling-sync suggests the workflow once per GitHub repo and records a decline.
 
 ## Why
 
 - A second reader for solo repos, where the ruleset in [github-settings](./github-settings.md) requires zero approvals.
-- API billing first keeps automated reviews from using up the Pro or Max quota that interactive sessions need; the subscription token is only the safety net. The two steps (`claude_api` then `claude_oauth`) share `REVIEW_PROMPT` and `REVIEW_CLAUDE_ARGS` via job-level `env:` so the prompt is not duplicated, fall back on any API step failure (with a `::warning::` so a dead key is visible), and keep raw secrets out of job-level `env:` so `claude_oauth` never inherits an exhausted `ANTHROPIC_API_KEY`.
+- API billing first keeps automated reviews from using up the Pro or Max quota that interactive sessions need; the subscription token is only the safety net. Federation is configured once in the Claude Console and covers every repo the rule matches, so there is no long-lived API key to store, copy between repos, or rotate. The two steps (`claude_api` then `claude_oauth`) share `REVIEW_PROMPT` and `REVIEW_CLAUDE_ARGS` via job-level `env:` so the prompt is not duplicated, and fall back on any API step failure (with a `::warning::` so a broken rule is visible). They stay separate steps because `claude-code-action` skips federation when an OAuth token reaches the same step.
 - `scripts/review-threads.sh` lets Claude resolve its own fixed or answered threads silently instead of posting "fixed" noise comments. The job runs the default branch's copy from `/tmp`, so a PR cannot edit the script it runs with the Claude app token.
 - `--allowedTools` limits Claude to reading the repo and commenting on, reviewing, and resolving threads on this one PR: `gh pr review` is pinned to the PR number, and there is no push, merge, or access to other PRs. `gh api .../pulls/<n>/comments*` reads existing inline comments for dedupe; the thread script only lists and resolves threads.
 - `--disallowedTools "Agent"` stops Claude from handing the review to background subagents whose findings would be lost when the job ends.
@@ -42,6 +42,12 @@ on:
   pull_request_review:
     types: [submitted]
 
+env:
+  WIF_FEDERATION_RULE_ID: fdrl_...
+  WIF_ORGANIZATION_ID: 00000000-0000-0000-0000-000000000000
+  WIF_SERVICE_ACCOUNT_ID: svac_...
+  WIF_WORKSPACE_ID: wrkspc_...
+
 jobs:
   review:
     if: |
@@ -59,7 +65,6 @@ jobs:
       pull-requests: write
       id-token: write
     env:
-      HAS_API_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
       HAS_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
       REVIEW_CLAUDE_ARGS: |
         --model opus
@@ -128,18 +133,20 @@ jobs:
 
       - name: Run Claude review (API)
         id: claude_api
-        if: env.HAS_API_KEY == 'true'
         continue-on-error: ${{ env.HAS_OAUTH_TOKEN == 'true' }}
         uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          anthropic_federation_rule_id: ${{ env.WIF_FEDERATION_RULE_ID }}
+          anthropic_organization_id: ${{ env.WIF_ORGANIZATION_ID }}
+          anthropic_service_account_id: ${{ env.WIF_SERVICE_ACCOUNT_ID }}
+          anthropic_workspace_id: ${{ env.WIF_WORKSPACE_ID }}
           show_full_output: true
           prompt: ${{ env.REVIEW_PROMPT }}
           claude_args: ${{ env.REVIEW_CLAUDE_ARGS }}
 
       - name: Run Claude review (OAuth fallback)
         id: claude_oauth
-        if: env.HAS_API_KEY != 'true' || (env.HAS_OAUTH_TOKEN == 'true' && steps.claude_api.outcome == 'failure')
+        if: env.HAS_OAUTH_TOKEN == 'true' && steps.claude_api.outcome == 'failure'
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -149,7 +156,7 @@ jobs:
 
       - name: Warn on OAuth fallback
         if: steps.claude_api.outcome == 'failure' && steps.claude_oauth.outcome != 'skipped'
-        run: echo "::warning::Claude API step failed; the review fell back to CLAUDE_CODE_OAUTH_TOKEN. Check ANTHROPIC_API_KEY and its credits."
+        run: echo "::warning::Claude API step failed; the review fell back to CLAUDE_CODE_OAUTH_TOKEN. Check the federation rule, the WIF_* IDs, and the workspace credits in the Claude Console."
 
       - name: Notice skipped review
         if: |
@@ -180,7 +187,6 @@ jobs:
       id-token: write
       actions: read
     env:
-      HAS_API_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
       HAS_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
     steps:
       - name: Checkout repository
@@ -190,18 +196,20 @@ jobs:
 
       - name: Run Claude Code (API)
         id: claude_api
-        if: env.HAS_API_KEY == 'true'
         continue-on-error: ${{ env.HAS_OAUTH_TOKEN == 'true' }}
         uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          anthropic_federation_rule_id: ${{ env.WIF_FEDERATION_RULE_ID }}
+          anthropic_organization_id: ${{ env.WIF_ORGANIZATION_ID }}
+          anthropic_service_account_id: ${{ env.WIF_SERVICE_ACCOUNT_ID }}
+          anthropic_workspace_id: ${{ env.WIF_WORKSPACE_ID }}
           additional_permissions: |
             actions: read
           claude_args: --append-system-prompt "Follow the repo rules in AGENTS.md."
 
       - name: Run Claude Code (OAuth fallback)
         id: claude_oauth
-        if: env.HAS_API_KEY != 'true' || (env.HAS_OAUTH_TOKEN == 'true' && steps.claude_api.outcome == 'failure')
+        if: env.HAS_OAUTH_TOKEN == 'true' && steps.claude_api.outcome == 'failure'
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -259,27 +267,28 @@ esac
 
 ## Setup
 
-Steps 1 and 2 need a repo admin.
+Step 1 is done once per Anthropic organization and needs a Console admin. Steps 2 and 4 need a repo admin.
 
-1. Install the [Claude GitHub app](https://github.com/apps/claude) on the repository.
-2. Set both Actions secrets (`gh secret set` prompts for each value). Reviews then bill the API, and the subscription token is used only when the API step fails:
+1. In the Claude Console, open [Workload identity](https://platform.claude.com/keys/workload-identity), click **Connect workload**, and pick **GitHub Actions**:
+   - **Federation rule:** set GitHub organization to the account or organization that owns the repos, and fill in its numeric ID (`gh api users/OWNER --jq .id`). Leave Repository and Branch / ref blank so one rule covers every repo. Set Allowed events to all events; the default, "Only push", rejects every review and mention run.
+   - **Target:** a new service account with the default `workspace:developer` scope, joined to one workspace that has a monthly spend limit.
+   - **Test:** the wizard waits until its test workflow has run once. Push that workflow on a throwaway branch, then delete the branch.
+2. Install the [Claude GitHub app](https://github.com/apps/claude) on the repository.
+3. In `claude.yml`, replace the four `WIF_*` values under the top-level `env:` with the federation rule ID, the organization ID (from the Console's [Organization](https://platform.claude.com/settings/organization) page), the service account ID, and the workspace ID. They are identifiers, not secrets, and are the same in every repo the rule covers.
+4. Optional fallback: set `CLAUDE_CODE_OAUTH_TOKEN`, generated with `claude setup-token` (Pro or Max plan). It runs the review when the API step fails; without it a failed API step fails the job.
 
 ```bash
-gh secret set ANTHROPIC_API_KEY --repo OWNER/REPO
 gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo OWNER/REPO
 ```
 
-- `ANTHROPIC_API_KEY` (recommended): pays for every review in normal use (see Gotchas for the spend limit).
-- `CLAUDE_CODE_OAUTH_TOKEN`: generated with `claude setup-token` (Pro or Max plan). Runs the review when the API step fails. Set alone, every review spends subscription quota.
-
-On a personal account, secrets are set per repository. An organization can set both once as organization secrets.
-
-3. Merge `scripts/review-threads.sh` to the default branch with the workflow; the review job runs that copy, not the PR's.
+5. Merge `scripts/review-threads.sh` to the default branch with the workflow; the review job runs that copy, not the PR's.
 
 ## Gotchas
 
-- **Set an Anthropic Console spend limit for fallback.** OAuth fallback fires on any API step failure (billing, limits, a bad key, timeouts), and `Warn on OAuth fallback` flags each one. A failure after the API run already posted comments starts a second review; the prompt's path-and-line dedupe keeps repeats down. Configure a monthly spend limit (or disable auto-reload on prepaid credits) in the Anthropic Console. You can also add `--max-budget-usd <amount>` to `REVIEW_CLAUDE_ARGS` on the API step for a per-PR ceiling (omitted from the canonical template to avoid arbitrary defaults). Keep work-in-progress PRs as Draft to avoid burning credits or quota on mid-flight pushes.
-- **Do not put `ANTHROPIC_API_KEY` in job-level `env:`.** `claude-code-action` falls back to `env.ANTHROPIC_API_KEY` when `inputs.anthropic_api_key` is omitted, which would make `claude_oauth` retry the dead API key. Only boolean `HAS_API_KEY` and `HAS_OAUTH_TOKEN` flags live in job `env:`.
+- **Set a spend limit on the federation workspace.** Any workflow run the rule matches can bill that workspace, so give it a monthly spend limit (or disable auto-reload on prepaid credits) in the Claude Console. OAuth fallback fires on any API step failure (billing, limits, a rule that stops matching, timeouts), and `Warn on OAuth fallback` flags each one. A failure after the API run already posted comments starts a second review; the prompt's path-and-line dedupe keeps repeats down. You can also add `--max-budget-usd <amount>` to `REVIEW_CLAUDE_ARGS` on the API step for a per-PR ceiling (omitted from the canonical template to avoid arbitrary defaults). Keep work-in-progress PRs as Draft to avoid burning credits or quota on mid-flight pushes.
+- **Do not set `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` in workflow- or job-level `env:`.** `claude-code-action` reads both from the environment when the matching input is omitted, and either one takes precedence over federation. Only the `HAS_OAUTH_TOKEN` flag and the non-secret `WIF_*` IDs live in `env:`.
+- **Keep `id-token: write` on both jobs.** The runner can request the OIDC token that federation exchanges only with that permission; without it the API step fails on every run.
+- **The federation rule trusts every workflow in the repos it matches.** With Repository blank, any workflow run in any repo under the owner can get a token for the service account, on any branch. Pull requests from forks cannot: GitHub gives them a read-only token unless **Send write tokens to workflows from pull requests** is enabled, so leave that setting off. Narrow the rule to named repositories if collaborators with push access should not be able to spend from the workspace.
 - **The PR that adds or edits `claude.yml` gets no review.** The action requires `claude.yml` to match the default branch's copy; on a mismatch it exits early without setting `outputs.conclusion`. `Notice skipped review` logs a `::warning::`, appends `$GITHUB_STEP_SUMMARY`, and posts one deduplicated PR comment while keeping exit status 0 so workflow-update PRs stay mergeable. Land `claude.yml` edits in standalone PRs when large feature diffs need review.
 - **`show_full_output: true` puts every tool result in the Actions logs.** On a public repo anyone can read them, as they can the PR itself; drop it where PR content or file contents are sensitive.
 - **Untrusted PR config restoration.** `claude-code-action` restores `AGENTS.md` (and `.claude/`) from the default branch during PR runs, so `AGENTS.md` rule changes take effect after merge.

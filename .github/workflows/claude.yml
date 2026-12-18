@@ -12,6 +12,12 @@ on:
   pull_request_review:
     types: [submitted]
 
+env:
+  WIF_FEDERATION_RULE_ID: fdrl_01NignprNtrU8api5ZAAHfJP
+  WIF_ORGANIZATION_ID: e80ff805-abbe-47ff-a703-e3d6dacf087d
+  WIF_SERVICE_ACCOUNT_ID: svac_01FfBe27txWhckrYsvuNmjSk
+  WIF_WORKSPACE_ID: wrkspc_012HLUFiqSQeAvas1SiLbUsF
+
 jobs:
   review:
     if: |
@@ -28,7 +34,6 @@ jobs:
       pull-requests: write
       id-token: write
     env:
-      HAS_API_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
       HAS_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
       REVIEW_CLAUDE_ARGS: |
         --model opus
@@ -97,18 +102,20 @@ jobs:
 
       - name: Run Claude review (API)
         id: claude_api
-        if: env.HAS_API_KEY == 'true'
         continue-on-error: ${{ env.HAS_OAUTH_TOKEN == 'true' }}
         uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          anthropic_federation_rule_id: ${{ env.WIF_FEDERATION_RULE_ID }}
+          anthropic_organization_id: ${{ env.WIF_ORGANIZATION_ID }}
+          anthropic_service_account_id: ${{ env.WIF_SERVICE_ACCOUNT_ID }}
+          anthropic_workspace_id: ${{ env.WIF_WORKSPACE_ID }}
           show_full_output: true
           prompt: ${{ env.REVIEW_PROMPT }}
           claude_args: ${{ env.REVIEW_CLAUDE_ARGS }}
 
       - name: Run Claude review (OAuth fallback)
         id: claude_oauth
-        if: env.HAS_API_KEY != 'true' || (env.HAS_OAUTH_TOKEN == 'true' && steps.claude_api.outcome == 'failure')
+        if: env.HAS_OAUTH_TOKEN == 'true' && steps.claude_api.outcome == 'failure'
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -118,7 +125,7 @@ jobs:
 
       - name: Warn on OAuth fallback
         if: steps.claude_api.outcome == 'failure' && steps.claude_oauth.outcome != 'skipped'
-        run: echo "::warning::Claude API step failed; the review fell back to CLAUDE_CODE_OAUTH_TOKEN. Check ANTHROPIC_API_KEY and its credits."
+        run: echo "::warning::Claude API step failed; the review fell back to CLAUDE_CODE_OAUTH_TOKEN. Check the federation rule, the WIF_* IDs, and the workspace credits in the Claude Console."
 
       - name: Notice skipped review
         if: |
@@ -149,7 +156,6 @@ jobs:
       id-token: write
       actions: read
     env:
-      HAS_API_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
       HAS_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
     steps:
       - name: Checkout repository
@@ -159,18 +165,20 @@ jobs:
 
       - name: Run Claude Code (API)
         id: claude_api
-        if: env.HAS_API_KEY == 'true'
         continue-on-error: ${{ env.HAS_OAUTH_TOKEN == 'true' }}
         uses: anthropics/claude-code-action@v1
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          anthropic_federation_rule_id: ${{ env.WIF_FEDERATION_RULE_ID }}
+          anthropic_organization_id: ${{ env.WIF_ORGANIZATION_ID }}
+          anthropic_service_account_id: ${{ env.WIF_SERVICE_ACCOUNT_ID }}
+          anthropic_workspace_id: ${{ env.WIF_WORKSPACE_ID }}
           additional_permissions: |
             actions: read
           claude_args: --append-system-prompt "Follow the repo rules in AGENTS.md."
 
       - name: Run Claude Code (OAuth fallback)
         id: claude_oauth
-        if: env.HAS_API_KEY != 'true' || (env.HAS_OAUTH_TOKEN == 'true' && steps.claude_api.outcome == 'failure')
+        if: env.HAS_OAUTH_TOKEN == 'true' && steps.claude_api.outcome == 'failure'
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
