@@ -172,10 +172,8 @@ def playbook_head() -> str | None:
     return git(ROOT, "rev-parse", "HEAD")
 
 
-def page_changed_since(commit: str, page: str) -> bool:
-    """Unknown commit (force-push, gc, never-synced) → assume changed, so a stale or
-    unverifiable record re-surfaces rather than being silently trusted.
-    """
+def page_changed_since(commit: str, page: str) -> bool | None:
+    """None means the commit is not in this checkout (not fetched, force-push, gc)."""
     out = git(
         ROOT,
         "log",
@@ -185,7 +183,7 @@ def page_changed_since(commit: str, page: str) -> bool:
         "--",
         f"playbook/{page}",
     )
-    return True if out is None else bool(out)
+    return None if out is None else bool(out)
 
 
 def annotate_state(
@@ -208,6 +206,7 @@ def annotate_state(
     settled: list[str] = []
     stale: list[str] = []
     fresh: list[str] = []
+    unknown: set[str] = set()
     for row in in_scope:
         rec = tools.get(row["tool"]) if isinstance(tools, dict) else None
         if not isinstance(rec, dict):
@@ -216,10 +215,14 @@ def annotate_state(
             continue
         decision = rec.get("decision", "unknown")
         at = rec.get("playbook_commit")
+        result: bool | None = False
         if at and pb_head and at == pb_head:
             changed = False
         elif at:
-            changed = bool(page_changed_since(at, row["page"]))
+            result = page_changed_since(at, row["page"])
+            changed = result is not False
+            if result is None:
+                unknown.add(at)
         else:
             changed = True
         is_settled = (not changed) and decision in SETTLED_DECISIONS
@@ -231,6 +234,8 @@ def annotate_state(
         }
         if rec.get("reason"):
             st["reason"] = rec["reason"]
+        if result is None:
+            st["commit_unknown"] = True
         row["state"] = st
         (settled if is_settled else stale).append(row["tool"])
 
@@ -253,6 +258,7 @@ def annotate_state(
         "stale_tools": sorted(stale),
         "new_tools": sorted(fresh),
         "orphaned_tools": orphaned,
+        "unknown_commits": sorted(unknown),
         "all_settled": bool(in_scope) and not stale and not fresh,
     }
 
@@ -435,6 +441,17 @@ def main() -> int:
         "(page deleted or renamed) — drop it from .tooling-sync.json"
         for tool in state_summary["orphaned_tools"]
     )
+    if state_summary["unknown_commits"]:
+        commits = ", ".join(c[:7] for c in state_summary["unknown_commits"])
+        tools = ", ".join(
+            r["tool"] for r in in_scope if r["state"].get("commit_unknown")
+        )
+        branch = git(ROOT, "rev-parse", "--abbrev-ref", "HEAD") or "unknown branch"
+        warnings.append(
+            f"state: recorded playbook commit(s) {commits} not found in {ROOT} "
+            f"(on {branch}) — treating {tools} as changed; fetch or switch that "
+            "checkout to the branch that has them (or history was rewritten)"
+        )
 
     warnings.extend(nested_target_warnings(in_scope, tracked))
 

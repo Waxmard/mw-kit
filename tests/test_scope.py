@@ -309,7 +309,24 @@ def test_annotate_state_changed_page_is_stale(monkeypatch):
     summary = scope.annotate_state(rows, state, "new")
     assert rows[0]["state"]["settled"] is False
     assert rows[0]["state"]["page_changed_since_decision"] is True
+    assert "commit_unknown" not in rows[0]["state"]
     assert summary["stale_tools"] == ["lefthook"]
+    assert summary["unknown_commits"] == []
+
+
+def test_annotate_state_unknown_commit_is_stale_and_flagged(monkeypatch):
+    rows = [_scoped_row("lefthook", "universal/lefthook.md")]
+    state = {
+        "playbook_commit": "gone",
+        "tools": {"lefthook": {"decision": "synced", "playbook_commit": "gone"}},
+    }
+    monkeypatch.setattr(scope, "page_changed_since", lambda c, p: None)
+    summary = scope.annotate_state(rows, state, "new")
+    assert rows[0]["state"]["settled"] is False
+    assert rows[0]["state"]["page_changed_since_decision"] is True
+    assert rows[0]["state"]["commit_unknown"] is True
+    assert summary["stale_tools"] == ["lefthook"]
+    assert summary["unknown_commits"] == ["gone"]
 
 
 def test_annotate_state_missing_commit_assumes_changed(monkeypatch):
@@ -413,7 +430,7 @@ def test_scope_pages_monorepo_root_tools_only_resolve_at_repo_root(tmp_path: Pat
 
 
 def test_page_changed_since_treats_option_like_commit_as_unknown(tmp_path: Path):
-    assert scope.page_changed_since(f"--output={tmp_path}/x", "x.md") is True
+    assert scope.page_changed_since(f"--output={tmp_path}/x", "x.md") is None
     assert list(tmp_path.iterdir()) == []
 
 
