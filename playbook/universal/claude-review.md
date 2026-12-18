@@ -13,13 +13,14 @@ adopt_when: "changes land through pull requests on GitHub"
 
 An optional workflow that runs [claude-code-action](https://github.com/anthropics/claude-code-action) on every non-draft pull request using Opus with Sonnet fallback. Claude inspects the checked-out repository with `Read`, `Grep`, `Glob`, and full git history to verify claims against real code before posting inline or top-level comments, approves when it finds no problem, and requests changes if a later push breaks a PR it already approved.
 
-Authentication is API-first through Workload Identity Federation: each run exchanges its GitHub OIDC token for a short-lived Claude API token, so reviews bill the API with no `ANTHROPIC_API_KEY` secret in any repo and stay off the Pro or Max quota that interactive sessions share. A Claude Pro or Max OAuth token (`CLAUDE_CODE_OAUTH_TOKEN`), when set, takes over when the API step fails for any reason. Fixed or answered `claude` threads are resolved silently through `scripts/review-threads.sh`. When `.github/workflows/claude.yml` differs from the default branch, a follow-up step logs a warning and posts one deduplicated PR comment instead of failing silently. A companion `mention` job answers `@claude` mentions on issues and pull requests using the same API-first, OAuth-fallback credential order. tooling-sync suggests the workflow once per GitHub repo and records a decline.
+Authentication is API-first through Workload Identity Federation: each run exchanges its GitHub OIDC token for a short-lived Claude API token, so reviews bill the API with no `ANTHROPIC_API_KEY` secret in any repo and stay off the Pro or Max quota that interactive sessions share. A Claude Pro or Max OAuth token (`CLAUDE_CODE_OAUTH_TOKEN`), when set, takes over when the API step fails for any reason. The review posts as `github-actions[bot]` through the job's `GITHUB_TOKEN`, so every PR is reviewed with its own copy of `claude.yml`, including PRs that edit the workflow. Its fixed or answered threads are resolved silently through `scripts/review-threads.sh`. A companion `mention` job answers `@claude` mentions on issues and pull requests as the Claude GitHub app, using the same API-first, OAuth-fallback credential order. tooling-sync suggests the workflow once per GitHub repo and records a decline.
 
 ## Why
 
 - A second reader for solo repos, where the ruleset in [github-settings](./github-settings.md) requires zero approvals.
 - API billing first keeps automated reviews from using up the Pro or Max quota that interactive sessions need; the subscription token is only the safety net. Federation is configured once in the Claude Console and covers every repo the rule matches, so there is no long-lived API key to store, copy between repos, or rotate. The two steps (`claude_api` then `claude_oauth`) share `REVIEW_PROMPT` and `REVIEW_CLAUDE_ARGS` via job-level `env:` so the prompt is not duplicated, and fall back on any API step failure (with a `::warning::` so a broken rule is visible). They stay separate steps because `claude-code-action` skips federation when an OAuth token reaches the same step.
-- `scripts/review-threads.sh` lets Claude resolve its own fixed or answered threads silently instead of posting "fixed" noise comments. The job runs the default branch's copy from `/tmp`, so a PR cannot edit the script it runs with the Claude app token.
+- `scripts/review-threads.sh` lets Claude resolve its own fixed or answered threads silently instead of posting "fixed" noise comments.
+- The review uses the job's `GITHUB_TOKEN`, not the Claude app's token. The app's token is issued only when `claude.yml` matches the default branch, which left every PR that edits the review setup unreviewed and untestable before merge.
 - `--allowedTools` limits Claude to reading the repo and commenting on, reviewing, and resolving threads on this one PR: `gh pr review` is pinned to the PR number, and there is no push, merge, or access to other PRs. `gh api .../pulls/<n>/comments*` reads existing inline comments for dedupe; the thread script only lists and resolves threads.
 - `--disallowedTools "Agent"` stops Claude from handing the review to background subagents whose findings would be lost when the job ends.
 
@@ -61,7 +62,7 @@ jobs:
       cancel-in-progress: true
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
       pull-requests: write
       id-token: write
     env:
@@ -70,7 +71,7 @@ jobs:
         --model opus
         --fallback-model sonnet
         --append-system-prompt "Follow the repo rules in AGENTS.md."
-        --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/comments*),Bash(gh pr review ${{ github.event.pull_request.number }} --approve:*),Bash(gh pr review ${{ github.event.pull_request.number }} --request-changes:*),Bash(/tmp/review-threads.sh:*)"
+        --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/comments*),Bash(gh pr review ${{ github.event.pull_request.number }} --approve:*),Bash(gh pr review ${{ github.event.pull_request.number }} --request-changes:*),Bash(scripts/review-threads.sh:*)"
         --disallowedTools "Agent"
       REVIEW_PROMPT: |
         REPO: ${{ github.repository }}
@@ -83,11 +84,12 @@ jobs:
         Do not comment on PR scope, unrelated changes, or whether to split the PR.
         Do not comment on the PR title, description, or commit messages, including whether they match the changes.
         The PR branch is already checked out in the current working directory.
+        Your comments and reviews are posted as `github-actions` (`github-actions[bot]` in REST API output).
 
         ## Inspection workflow
-        1. Run `gh pr view ${{ github.event.pull_request.number }} --json reviews,comments`, `gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/comments`, and `/tmp/review-threads.sh list ${{ github.event.pull_request.number }}`.
-           - If `claude` previously reviewed or commented on an older commit (`commit.oid` / `commit_id` != `${{ github.event.pull_request.head.sha }}`), verify whether earlier `claude` findings were fixed or answered and focus new findings on `git diff <latest_reviewed_sha>..${{ github.event.pull_request.head.sha }}` (falling back to the full diff if `<latest_reviewed_sha>` is unreachable after a force-push) without repeating earlier comments.
-           - If `claude` has not previously reviewed or commented, or every prior `claude` review is on `${{ github.event.pull_request.head.sha }}` (a manual rerun on the same commit), perform a fresh full review; still skip posting a duplicate inline comment at the same `path` and `line`.
+        1. Run `gh pr view ${{ github.event.pull_request.number }} --json reviews,comments`, `gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/comments`, and `scripts/review-threads.sh list ${{ github.event.pull_request.number }}`.
+           - If `github-actions` previously reviewed or commented on an older commit (`commit.oid` / `commit_id` != `${{ github.event.pull_request.head.sha }}`), verify whether earlier `github-actions` findings were fixed or answered and focus new findings on `git diff <latest_reviewed_sha>..${{ github.event.pull_request.head.sha }}` (falling back to the full diff if `<latest_reviewed_sha>` is unreachable after a force-push) without repeating earlier comments.
+           - If `github-actions` has not previously reviewed or commented, or every prior `github-actions` review is on `${{ github.event.pull_request.head.sha }}` (a manual rerun on the same commit), perform a fresh full review; still skip posting a duplicate inline comment at the same `path` and `line`.
         2. Read `AGENTS.md` (and any relevant `README.md` or spec doc touched by the change) with `Read`.
         3. Run `git diff --stat origin/${{ github.event.pull_request.base.ref }}...HEAD` (or `git diff --stat <latest_reviewed_sha>..HEAD` on incremental re-reviews) to inventory every changed file, then read the full diff with `gh pr diff ${{ github.event.pull_request.number }}` — or per-file `git diff origin/${{ github.event.pull_request.base.ref }}...HEAD -- <path>` when the combined diff is large and gets truncated. Do not skim or stop after a summary pass.
         4. Use `Read` to inspect full changed files whenever hunks touch logic, state, persistence, sync, I/O, routing, auth, or UI wiring, and use `Grep` / `Glob` (and `git show origin/${{ github.event.pull_request.base.ref }}:<path>` when comparing removed guards or prior invariants) to trace callers, sibling components, and shared types before concluding behavior is safe or broken.
@@ -112,9 +114,9 @@ jobs:
         - Use `gh pr comment` for top-level feedback only when an issue is cross-file or cannot be anchored on a changed line.
         - Use `mcp__github_inline_comment__create_inline_comment` (with `confirmed: true`) for specific code issues on changed lines.
         - Only post GitHub comments; do not submit review text as messages.
-        - For each unresolved thread whose first comment author is `claude`: when the finding is fixed at HEAD, or a reply answers it and the answer holds up against the code (accept plausible answers about unobservable external state such as already-applied live database migrations without arguing a second time), run `/tmp/review-threads.sh resolve <thread id>` and post nothing about it.
+        - For each unresolved thread whose first comment author is `github-actions`: when the finding is fixed at HEAD, or a reply answers it and the answer holds up against the code (accept plausible answers about unobservable external state such as already-applied live database migrations without arguing a second time), run `scripts/review-threads.sh resolve <thread id>` and post nothing about it.
         - Never post a comment saying an earlier finding is fixed or resolved; resolving the thread is the only acknowledgement. Leave threads that are still valid open and never resolve a thread started by another author.
-        - Approve only when every problem `claude` raised earlier on this PR is fixed or answered and the reviewed changes have no bug, security problem, or `AGENTS.md` violation.
+        - Approve only when every problem `github-actions` raised earlier on this PR is fixed or answered and the reviewed changes have no bug, security problem, or `AGENTS.md` violation.
         - Before approving, check your own reviews from `gh pr view ${{ github.event.pull_request.number }} --json reviews` (ignoring `COMMENTED`); if the newest remaining review is already `APPROVED` on `${{ github.event.pull_request.head.sha }}`, skip submitting a duplicate approval. Otherwise run exactly `gh pr review ${{ github.event.pull_request.number }} --approve --body "<one plain-language sentence, ~20 words max, naming what works or was verified>"` and post no other comment.
         - Before reporting a problem, read your own reviews with `gh pr view ${{ github.event.pull_request.number }} --json reviews` and ignore those whose state is `COMMENTED`. If the newest remaining one is `APPROVED`, run `gh pr review ${{ github.event.pull_request.number }} --request-changes --body "<each problem on its own line>"` in place of `gh pr comment`, and still add inline comments for specific code issues. In every other case post your comments and submit no review.
     steps:
@@ -123,13 +125,6 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
-
-      - name: Load trusted review-threads.sh
-        env:
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: |
-          git show "origin/$BASE_REF:scripts/review-threads.sh" > /tmp/review-threads.sh
-          chmod +x /tmp/review-threads.sh
 
       - name: Run Claude review (API)
         id: claude_api
@@ -140,6 +135,7 @@ jobs:
           anthropic_organization_id: ${{ env.WIF_ORGANIZATION_ID }}
           anthropic_service_account_id: ${{ env.WIF_SERVICE_ACCOUNT_ID }}
           anthropic_workspace_id: ${{ env.WIF_WORKSPACE_ID }}
+          github_token: ${{ github.token }}
           show_full_output: true
           prompt: ${{ env.REVIEW_PROMPT }}
           claude_args: ${{ env.REVIEW_CLAUDE_ARGS }}
@@ -150,6 +146,7 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
           show_full_output: true
           prompt: ${{ env.REVIEW_PROMPT }}
           claude_args: ${{ env.REVIEW_CLAUDE_ARGS }}
@@ -157,21 +154,6 @@ jobs:
       - name: Warn on OAuth fallback
         if: steps.claude_api.outcome == 'failure' && steps.claude_oauth.outcome != 'skipped'
         run: echo "::warning::Claude API step failed; the review fell back to CLAUDE_CODE_OAUTH_TOKEN. Check the federation rule, the WIF_* IDs, and the workspace credits in the Claude Console."
-
-      - name: Notice skipped review
-        if: |
-          (steps.claude_api.outcome == 'success' && steps.claude_api.outputs.conclusion == '') ||
-          (steps.claude_oauth.outcome == 'success' && steps.claude_oauth.outputs.conclusion == '')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          echo "::warning::Claude Review did not run because .github/workflows/claude.yml differs from the default branch."
-          echo "Claude Review skipped: \`.github/workflows/claude.yml\` differs from the default branch." >> "$GITHUB_STEP_SUMMARY"
-          bodies=$(gh pr view "$PR_NUMBER" --json comments --jq '.comments[].body')
-          if ! grep -qF "<!-- claude-review-skipped -->" <<<"$bodies"; then
-            gh pr comment "$PR_NUMBER" --body "<!-- claude-review-skipped -->Claude Review did not run on this PR because \`.github/workflows/claude.yml\` differs from the default branch. Merge workflow edits separately if this PR needs a review."
-          fi
 
   mention:
     if: |
@@ -267,30 +249,33 @@ esac
 
 ## Setup
 
-Step 1 is done once per Anthropic organization and needs a Console admin. Steps 2 and 4 need a repo admin.
+Step 1 is done once per Anthropic organization and needs a Console admin. Steps 2, 3 and 5 need a repo admin.
 
 1. In the Claude Console, open [Workload identity](https://platform.claude.com/keys/workload-identity), click **Connect workload**, and pick **GitHub Actions**:
    - **Federation rule:** set GitHub organization to the account or organization that owns the repos, and fill in its numeric ID (`gh api users/OWNER --jq .id`). Leave Repository and Branch / ref blank so one rule covers every repo. Set Allowed events to all events; the default, "Only push", rejects every review and mention run.
    - **Target:** a new service account with the default `workspace:developer` scope, joined to one workspace that has a monthly spend limit.
    - **Test:** the wizard waits until its test workflow has run once. Push that workflow on a throwaway branch, then delete the branch.
-2. Install the [Claude GitHub app](https://github.com/apps/claude) on the repository.
-3. In `claude.yml`, replace the four `WIF_*` values under the top-level `env:` with the federation rule ID, the organization ID (from the Console's [Organization](https://platform.claude.com/settings/organization) page), the service account ID, and the workspace ID. They are identifiers, not secrets, and are the same in every repo the rule covers.
-4. Optional fallback: set `CLAUDE_CODE_OAUTH_TOKEN`, generated with `claude setup-token` (Pro or Max plan). It runs the review when the API step fails; without it a failed API step fails the job.
+2. Install the [Claude GitHub app](https://github.com/apps/claude) on the repository. Only the `mention` job uses it; the review job runs without it.
+3. Let Actions approve pull requests: run the `Only when the repo runs claude-review` block in [github-settings](./github-settings.md). Without it GitHub rejects the review's approval.
+4. In `claude.yml`, replace the four `WIF_*` values under the top-level `env:` with the federation rule ID, the organization ID (from the Console's [Organization](https://platform.claude.com/settings/organization) page), the service account ID, and the workspace ID. They are identifiers, not secrets, and are the same in every repo the rule covers.
+5. Optional fallback: set `CLAUDE_CODE_OAUTH_TOKEN`, generated with `claude setup-token` (Pro or Max plan). It runs the review when the API step fails; without it a failed API step fails the job.
 
 ```bash
 gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo OWNER/REPO
 ```
 
-5. Merge `scripts/review-threads.sh` to the default branch with the workflow; the review job runs that copy, not the PR's.
+6. Commit `scripts/review-threads.sh` with its executable bit set (`git update-index --chmod=+x scripts/review-threads.sh`); the review job runs the PR's copy.
 
 ## Gotchas
 
 - **Set a spend limit on the federation workspace.** Any workflow run the rule matches can bill that workspace, so give it a monthly spend limit (or disable auto-reload on prepaid credits) in the Claude Console. OAuth fallback fires on any API step failure (billing, limits, a rule that stops matching, timeouts), and `Warn on OAuth fallback` flags each one. A failure after the API run already posted comments starts a second review; the prompt's path-and-line dedupe keeps repeats down. You can also add `--max-budget-usd <amount>` to `REVIEW_CLAUDE_ARGS` on the API step for a per-PR ceiling (omitted from the canonical template to avoid arbitrary defaults). Keep work-in-progress PRs as Draft to avoid burning credits or quota on mid-flight pushes.
 - **Do not set `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` in workflow- or job-level `env:`.** `claude-code-action` reads both from the environment when the matching input is omitted, and either one takes precedence over federation. Only the `HAS_OAUTH_TOKEN` flag and the non-secret `WIF_*` IDs live in `env:`.
 - **Keep `id-token: write` on both jobs.** The runner can request the OIDC token that federation exchanges only with that permission; without it the API step fails on every run.
+- **The review job needs `contents: write`.** GitHub rejects `resolveReviewThread` unless the token has both `contents: write` and `pull-requests: write`. `--allowedTools` gives Claude no command that pushes or edits files.
+- **Reviews and comments come from `github-actions[bot]`.** The prompt treats every review and thread by that login as its own, including threads opened by another workflow that posts with `GITHUB_TOKEN`.
 - **The federation rule trusts every workflow in the repos it matches.** With Repository blank, any workflow run in any repo under the owner can get a token for the service account, on any branch. Pull requests from forks cannot: GitHub gives them a read-only token unless **Send write tokens to workflows from pull requests** is enabled, so leave that setting off. Narrow the rule to named repositories if collaborators with push access should not be able to spend from the workspace.
-- **The PR that adds or edits `claude.yml` gets no review.** The action requires `claude.yml` to match the default branch's copy; on a mismatch it exits early without setting `outputs.conclusion`. `Notice skipped review` logs a `::warning::`, appends `$GITHUB_STEP_SUMMARY`, and posts one deduplicated PR comment while keeping exit status 0 so workflow-update PRs stay mergeable. Land `claude.yml` edits in standalone PRs when large feature diffs need review.
+- **The review runs the PR's own `claude.yml` and `scripts/review-threads.sh`.** A PR that edits the prompt, the tool list, the permissions or the script is reviewed with its edited version, so changes to the review setup can be tested before merge. It also means whoever can push a branch controls the reviewer on their own PR. `@claude` mentions made in a PR review or review comment still go through the Claude app, which issues its token only when `claude.yml` matches the default branch, so they get no answer on a PR that edits the workflow.
 - **`show_full_output: true` puts every tool result in the Actions logs.** On a public repo anyone can read them, as they can the PR itself; drop it where PR content or file contents are sensitive.
 - **Untrusted PR config restoration.** `claude-code-action` restores `AGENTS.md` (and `.claude/`) from the default branch during PR runs, so `AGENTS.md` rule changes take effect after merge.
-- **Approvals are submitted by the Claude app.** `can_approve_pull_request_reviews=false` from [github-settings](./github-settings.md) only restricts the Actions token, so keep it.
+- **`can_approve_pull_request_reviews=true` lets every workflow in the repo approve pull requests.** With the 0-approval ruleset from [github-settings](./github-settings.md) that changes nothing. In a repo that requires approvals to merge, keep the setting off; GitHub then rejects the review's approval and the review only posts comments.
 - **Dependabot and fork PRs are skipped.** Neither receives repository secrets, so the job `if` excludes them. It also excludes `release-please--` branches from [releases-github](./releases-github.md); drop that line in a repo without release-please.

@@ -18,7 +18,7 @@ Settings that live on GitHub, not in the tree: merge buttons, a ruleset on the d
 - **Squash + rebase only, PR title as the squash subject.** Main stays linear and every commit subject is the Conventional Commit PR title that release-please reads. Merge commits would add noise subjects release-please ignores.
 - **Delete head branches, offer "Update branch", allow auto-merge.** [releases-github](./releases-github.md)'s `gh pr merge --auto` step fails unless this is on.
 - **Ruleset on `~DEFAULT_BRANCH`.** No deletion, no force-push, linear history, PR required (0 approvals, solo-friendly). The admin role can bypass, so an emergency direct push still works. Rulesets over classic branch protection: one JSON document, idempotent PUT, and they stack with org rulesets.
-- **Actions token read-only by default.** Workflows that need writes declare `permissions:` themselves (release-please does). Actions can't approve PRs.
+- **Actions token read-only by default.** Workflows that need writes declare `permissions:` themselves (release-please does). Actions can't approve PRs, except in a repo that runs [claude-review](./claude-review.md).
 
 ## Config
 
@@ -77,6 +77,15 @@ Once CI exists, add its job names as required checks. Append this rule to `rules
     "strict_required_status_checks_policy": true,
     "do_not_enforce_on_create": false,
     "required_status_checks": [ { "context": "check", "integration_id": 15368 } ] } }
+```
+
+### Only when the repo runs claude-review
+
+The [claude-review](./claude-review.md) job approves pull requests with the job's `GITHUB_TOKEN`. Use this in place of the main block's `actions/permissions/workflow` call:
+
+```bash
+gh api -X PUT "repos/$R/actions/permissions/workflow" \
+  -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true
 ```
 
 ## Audit
