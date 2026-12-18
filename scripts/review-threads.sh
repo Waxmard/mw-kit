@@ -26,17 +26,25 @@ case "${1:-}" in
           }
         }' \
       --jq '.data.repository.pullRequest.reviewThreads.nodes[]
-        | select(.isResolved | not)
-        | {id, path, line, isOutdated, comments: [.comments.nodes[] | {author: .author.login, body}]}'
+        | {id, isResolved, path, line, isOutdated, comments: [.comments.nodes[] | {author: .author.login, body}]}'
     ;;
   resolve)
-    gh api graphql -f id="${2:?usage: $0 resolve <thread-id>}" -f query='
+    pr="${2:?usage: $0 resolve <pr-number> <thread-id>}"
+    id="${3:?usage: $0 resolve <pr-number> <thread-id>}"
+    owner_pr=$(gh api graphql -f id="$id" -f query='
+      query($id: ID!) { node(id: $id) { ... on PullRequestReviewThread { pullRequest { number } } } }' \
+      --jq '.data.node.pullRequest.number')
+    if [ "$owner_pr" != "$pr" ]; then
+      echo "thread $id is not on PR #$pr" >&2
+      exit 1
+    fi
+    gh api graphql -f id="$id" -f query='
       mutation($id: ID!) {
         resolveReviewThread(input: {threadId: $id}) { thread { isResolved } }
       }'
     ;;
   *)
-    echo "usage: $0 list <pr-number> | resolve <thread-id>" >&2
+    echo "usage: $0 list <pr-number> | resolve <pr-number> <thread-id>" >&2
     exit 2
     ;;
 esac

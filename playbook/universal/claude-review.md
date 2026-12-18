@@ -21,7 +21,7 @@ Authentication is API-first through Workload Identity Federation: each run excha
 - API billing first keeps automated reviews from using up the Pro or Max quota that interactive sessions need; the subscription token is only the safety net. Federation is configured once in the Claude Console and covers every repo the rule matches, so there is no long-lived API key to store, copy between repos, or rotate. The two steps (`claude_api` then `claude_oauth`) share `REVIEW_PROMPT` and `REVIEW_CLAUDE_ARGS` via job-level `env:` so the prompt is not duplicated, and fall back on any API step failure (with a `::warning::` so a broken rule is visible). They stay separate steps because `claude-code-action` skips federation when an OAuth token reaches the same step.
 - `scripts/review-threads.sh` lets Claude resolve its own fixed or answered threads silently instead of posting "fixed" noise comments.
 - The review uses the job's `GITHUB_TOKEN`, not the Claude app's token. The app's token is issued only when `claude.yml` matches the default branch, which left every PR that edits the review setup unreviewed and untestable before merge.
-- `--allowedTools` limits Claude to reading the repo and commenting on, reviewing, and resolving threads on this one PR: `gh pr review` is pinned to the PR number, and there is no push, merge, or access to other PRs. `gh api .../pulls/<n>/comments*` reads existing inline comments for dedupe; the thread script only lists and resolves threads.
+- `--allowedTools` limits Claude to reading the repo and commenting on, reviewing, and resolving threads on this one PR: `gh pr comment` and `gh pr review` are pinned to the PR number, and there is no push, merge, or access to other PRs. The thread script lists every thread on the PR (resolved ones too, for dedupe) and resolves only threads on that PR.
 - `--disallowedTools "Agent"` stops Claude from handing the review to background subagents whose findings would be lost when the job ends.
 
 ## Config
@@ -71,7 +71,7 @@ jobs:
         --model opus
         --fallback-model sonnet
         --append-system-prompt "Follow the repo rules in AGENTS.md."
-        --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/comments*),Bash(gh pr review ${{ github.event.pull_request.number }} --approve:*),Bash(gh pr review ${{ github.event.pull_request.number }} --request-changes:*),Bash(scripts/review-threads.sh:*)"
+        --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr comment ${{ github.event.pull_request.number }}:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr review ${{ github.event.pull_request.number }} --approve:*),Bash(gh pr review ${{ github.event.pull_request.number }} --request-changes:*),Bash(scripts/review-threads.sh:*)"
         --disallowedTools "Agent"
       REVIEW_PROMPT: |
         REPO: ${{ github.repository }}
@@ -87,7 +87,7 @@ jobs:
         Your comments and reviews are posted as `github-actions` (`github-actions[bot]` in REST API output).
 
         ## Inspection workflow
-        1. Run `gh pr view ${{ github.event.pull_request.number }} --json reviews,comments`, `gh api repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/comments`, and `scripts/review-threads.sh list ${{ github.event.pull_request.number }}`.
+        1. Run `gh pr view ${{ github.event.pull_request.number }} --json reviews,comments` and `scripts/review-threads.sh list ${{ github.event.pull_request.number }}`.
            - If `github-actions` previously reviewed or commented on an older commit (`commit.oid` / `commit_id` != `${{ github.event.pull_request.head.sha }}`), verify whether earlier `github-actions` findings were fixed or answered and focus new findings on `git diff <latest_reviewed_sha>..${{ github.event.pull_request.head.sha }}` (falling back to the full diff if `<latest_reviewed_sha>` is unreachable after a force-push) without repeating earlier comments.
            - If `github-actions` has not previously reviewed or commented, or every prior `github-actions` review is on `${{ github.event.pull_request.head.sha }}` (a manual rerun on the same commit), perform a fresh full review; still skip posting a duplicate inline comment at the same `path` and `line`.
         2. Read `AGENTS.md` (and any relevant `README.md` or spec doc touched by the change) with `Read`.
@@ -114,7 +114,7 @@ jobs:
         - Use `gh pr comment` for top-level feedback only when an issue is cross-file or cannot be anchored on a changed line.
         - Use `mcp__github_inline_comment__create_inline_comment` (with `confirmed: true`) for specific code issues on changed lines.
         - Only post GitHub comments; do not submit review text as messages.
-        - For each unresolved thread whose first comment author is `github-actions`: when the finding is fixed at HEAD, or a reply answers it and the answer holds up against the code (accept plausible answers about unobservable external state such as already-applied live database migrations without arguing a second time), run `scripts/review-threads.sh resolve <thread id>` and post nothing about it.
+        - For each unresolved thread whose first comment author is `github-actions`: when the finding is fixed at HEAD, or a reply answers it and the answer holds up against the code (accept plausible answers about unobservable external state such as already-applied live database migrations without arguing a second time), run `scripts/review-threads.sh resolve ${{ github.event.pull_request.number }} <thread id>` and post nothing about it.
         - Never post a comment saying an earlier finding is fixed or resolved; resolving the thread is the only acknowledgement. Leave threads that are still valid open and never resolve a thread started by another author.
         - Approve only when every problem `github-actions` raised earlier on this PR is fixed or answered and the reviewed changes have no bug, security problem, or `AGENTS.md` violation.
         - Before approving, check your own reviews from `gh pr view ${{ github.event.pull_request.number }} --json reviews` (ignoring `COMMENTED`); if the newest remaining review is already `APPROVED` on `${{ github.event.pull_request.head.sha }}`, skip submitting a duplicate approval. Otherwise run exactly `gh pr review ${{ github.event.pull_request.number }} --approve --body "<one plain-language sentence, ~20 words max, naming what works or was verified>"` and post no other comment.
@@ -231,17 +231,25 @@ case "${1:-}" in
           }
         }' \
       --jq '.data.repository.pullRequest.reviewThreads.nodes[]
-        | select(.isResolved | not)
-        | {id, path, line, isOutdated, comments: [.comments.nodes[] | {author: .author.login, body}]}'
+        | {id, isResolved, path, line, isOutdated, comments: [.comments.nodes[] | {author: .author.login, body}]}'
     ;;
   resolve)
-    gh api graphql -f id="${2:?usage: $0 resolve <thread-id>}" -f query='
+    pr="${2:?usage: $0 resolve <pr-number> <thread-id>}"
+    id="${3:?usage: $0 resolve <pr-number> <thread-id>}"
+    owner_pr=$(gh api graphql -f id="$id" -f query='
+      query($id: ID!) { node(id: $id) { ... on PullRequestReviewThread { pullRequest { number } } } }' \
+      --jq '.data.node.pullRequest.number')
+    if [ "$owner_pr" != "$pr" ]; then
+      echo "thread $id is not on PR #$pr" >&2
+      exit 1
+    fi
+    gh api graphql -f id="$id" -f query='
       mutation($id: ID!) {
         resolveReviewThread(input: {threadId: $id}) { thread { isResolved } }
       }'
     ;;
   *)
-    echo "usage: $0 list <pr-number> | resolve <thread-id>" >&2
+    echo "usage: $0 list <pr-number> | resolve <pr-number> <thread-id>" >&2
     exit 2
     ;;
 esac
