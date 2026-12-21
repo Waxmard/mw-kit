@@ -159,7 +159,7 @@ jobs:
               claude -p --model opus --fallback-model sonnet \
                 --append-system-prompt "Follow the repo rules in AGENTS.md." \
                 --setting-sources user \
-                --allowedTools "${allowed[@]}" --disallowedTools Agent \
+                --allowedTools "${allowed[@]}" --disallowedTools Agent "Read(//**/claude-identity-token*)" \
                 --output-format stream-json --verbose \
             | tee "$RUNNER_TEMP/claude-review.jsonl"
           jq -es 'map(select(.type == "result")) | last | .is_error == false' \
@@ -277,7 +277,7 @@ case "${1:-}" in
     path="${3:?$usage}"
     line="${4:?$usage}"
     body="${5:?$usage}"
-    sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq .head.sha)
+    sha=$(git rev-parse HEAD)
     gh api "repos/$GITHUB_REPOSITORY/pulls/$pr/comments" \
       -f body="$body" -f path="$path" -F line="$line" -f side=RIGHT -f commit_id="$sha" \
       --jq '{id, html_url, path, line}'

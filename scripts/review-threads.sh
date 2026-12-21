@@ -49,7 +49,7 @@ case "${1:-}" in
     path="${3:?$usage}"
     line="${4:?$usage}"
     body="${5:?$usage}"
-    sha=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq .head.sha)
+    sha=$(git rev-parse HEAD)
     gh api "repos/$GITHUB_REPOSITORY/pulls/$pr/comments" \
       -f body="$body" -f path="$path" -F line="$line" -f side=RIGHT -f commit_id="$sha" \
       --jq '{id, html_url, path, line}'
