@@ -90,7 +90,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install Claude Code
-        run: curl -fsSL https://claude.ai/install.sh | bash -s -- stable
+        run: curl -fsSL https://claude.ai/install.sh | bash -s -- latest
 
       - name: Run Claude review (API)
         id: claude_api
@@ -122,7 +122,7 @@ jobs:
           fi
           printf '%s' "$REVIEW_PROMPT" \
             | env -u ACTIONS_ID_TOKEN_REQUEST_URL -u ACTIONS_ID_TOKEN_REQUEST_TOKEN \
-              claude -p --model opus --fallback-model sonnet \
+              claude -p --model opus --fallback-model sonnet --effort high \
                 --append-system-prompt "Follow the repo rules in AGENTS.md." \
                 --setting-sources user \
                 --allowedTools "$REVIEW_ALLOWED_TOOLS" --disallowedTools Agent "Read(//**/claude-identity-token*)" \

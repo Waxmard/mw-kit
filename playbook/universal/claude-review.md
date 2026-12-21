@@ -11,7 +11,7 @@ adopt_when: "changes land through pull requests on GitHub"
 
 ## What
 
-An optional workflow that runs Claude Code (`claude -p`) on every non-draft pull request using Opus with Sonnet fallback. Claude inspects the checked-out repository with `Read`, `Grep`, `Glob`, and full git history to verify claims against real code before posting inline or top-level comments, approves when it finds no problem, and requests changes if a later push breaks a PR it already approved.
+An optional workflow that runs Claude Code (`claude -p`) on every non-draft pull request using the newest Opus at high effort, with Sonnet as fallback. Claude inspects the checked-out repository with `Read`, `Grep`, `Glob`, and full git history to verify claims against real code before posting inline or top-level comments, approves when it finds no problem, and requests changes if a later push breaks a PR it already approved.
 
 Authentication is API-first through Workload Identity Federation: each run exchanges its GitHub OIDC token for a short-lived Claude API token, so reviews bill the API with no `ANTHROPIC_API_KEY` secret in any repo and stay off the Pro or Max quota that interactive sessions share. A Claude Pro or Max OAuth token (`CLAUDE_CODE_OAUTH_TOKEN`), when set, takes over when the API step fails for any reason. A companion `mention` job answers `@claude` mentions on issues and pull requests through [claude-code-action](https://github.com/anthropics/claude-code-action) as the Claude GitHub app, using the same API-first, OAuth-fallback credential order. tooling-sync suggests the workflow once per GitHub repo and records a decline.
 
@@ -123,7 +123,7 @@ jobs:
           fetch-depth: 0
 
       - name: Install Claude Code
-        run: curl -fsSL https://claude.ai/install.sh | bash -s -- stable
+        run: curl -fsSL https://claude.ai/install.sh | bash -s -- latest
 
       - name: Run Claude review (API)
         id: claude_api
@@ -155,7 +155,7 @@ jobs:
           fi
           printf '%s' "$REVIEW_PROMPT" \
             | env -u ACTIONS_ID_TOKEN_REQUEST_URL -u ACTIONS_ID_TOKEN_REQUEST_TOKEN \
-              claude -p --model opus --fallback-model sonnet \
+              claude -p --model opus --fallback-model sonnet --effort high \
                 --append-system-prompt "Follow the repo rules in AGENTS.md." \
                 --setting-sources user \
                 --allowedTools "$REVIEW_ALLOWED_TOOLS" --disallowedTools Agent "Read(//**/claude-identity-token*)" \
@@ -319,7 +319,8 @@ gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo OWNER/REPO
 - **`--output-format stream-json --verbose` puts every tool result in the Actions logs.** On a public repo anyone can read them, as they can the PR itself; where PR content or file contents are sensitive, replace `| tee` with `>` so the output goes only to the file.
 - **The review reads the PR's own `AGENTS.md`.** `--setting-sources user` keeps Claude Code from loading the PR's `.claude/` settings, hooks and `.mcp.json` servers, so only the prompt, the tool list and the script come from the PR.
 - **The API step rewrites the identity token every four minutes.** GitHub's OIDC token lasts about five minutes and can be exchanged once, and Claude Code rereads the file at each refresh; without the loop a review longer than about ten minutes fails mid-run.
-- **The review installs the `stable` Claude Code channel on every run.** A new release can change review behavior without a commit; pass a version to `install.sh` to hold one.
+- **The review installs the `latest` Claude Code channel on every run.** The `opus` and `sonnet` aliases resolve inside Claude Code, so a new model needs a new enough release, and `stable` runs about a week behind. The cost is that a bad release reaches reviews the day it ships; pass `stable` or a version to `install.sh` to hold back.
+- **`--effort high` costs more per review than the model's default.** Recent Opus and Sonnet models default to medium. Drop the flag to go back; the `result` line in the job log reports `total_cost_usd` and the model used.
 - **The `mention` job still runs claude-code-action.** In an organization whose only balance is the plan credit, its API step fails and the answer comes through the OAuth token.
 - **`can_approve_pull_request_reviews=true` lets every workflow in the repo approve pull requests.** With the 0-approval ruleset from [github-settings](./github-settings.md) that changes nothing. In a repo that requires approvals to merge, keep the setting off; GitHub then rejects the review's approval and the review only posts comments.
 - **Dependabot and fork PRs are skipped.** Neither receives repository secrets, so the job `if` excludes them. It also excludes `release-please--` branches from [releases-github](./releases-github.md); drop that line in a repo without release-please.
