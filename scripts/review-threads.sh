@@ -43,8 +43,19 @@ case "${1:-}" in
         resolveReviewThread(input: {threadId: $id}) { thread { isResolved } }
       }'
     ;;
+  comment)
+    usage="usage: $0 comment <pr-number> <path> <line> <body>"
+    pr="${2:?$usage}"
+    path="${3:?$usage}"
+    line="${4:?$usage}"
+    body="${5:?$usage}"
+    sha=$(git rev-parse HEAD)
+    gh api "repos/$GITHUB_REPOSITORY/pulls/$pr/comments" \
+      -f body="$body" -f path="$path" -F line="$line" -f side=RIGHT -f commit_id="$sha" \
+      --jq '{id, html_url, path, line}'
+    ;;
   *)
-    echo "usage: $0 list <pr-number> | resolve <pr-number> <thread-id>" >&2
+    echo "usage: $0 list <pr-number> | resolve <pr-number> <thread-id> | comment <pr-number> <path> <line> <body>" >&2
     exit 2
     ;;
 esac

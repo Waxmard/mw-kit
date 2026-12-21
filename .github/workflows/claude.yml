@@ -35,12 +35,7 @@ jobs:
       id-token: write
     env:
       HAS_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
-      REVIEW_CLAUDE_ARGS: |
-        --model opus
-        --fallback-model sonnet
-        --append-system-prompt "Follow the repo rules in AGENTS.md."
-        --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr comment ${{ github.event.pull_request.number }}:*),Bash(gh pr diff ${{ github.event.pull_request.number }}:*),Bash(gh pr view ${{ github.event.pull_request.number }}:*),Bash(gh pr review ${{ github.event.pull_request.number }} --approve:*),Bash(gh pr review ${{ github.event.pull_request.number }} --request-changes:*),Bash(scripts/review-threads.sh list ${{ github.event.pull_request.number }}:*),Bash(scripts/review-threads.sh resolve ${{ github.event.pull_request.number }}:*)"
-        --disallowedTools "Agent"
+      REVIEW_ALLOWED_TOOLS: Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr comment ${{ github.event.pull_request.number }}:*),Bash(gh pr diff ${{ github.event.pull_request.number }}:*),Bash(gh pr view ${{ github.event.pull_request.number }}:*),Bash(gh pr review ${{ github.event.pull_request.number }} --approve:*),Bash(gh pr review ${{ github.event.pull_request.number }} --request-changes:*),Bash(scripts/review-threads.sh list ${{ github.event.pull_request.number }}:*),Bash(scripts/review-threads.sh resolve ${{ github.event.pull_request.number }}:*),Bash(scripts/review-threads.sh comment ${{ github.event.pull_request.number }}:*)
       REVIEW_PROMPT: |
         REPO: ${{ github.repository }}
         PR NUMBER: ${{ github.event.pull_request.number }}
@@ -71,7 +66,7 @@ jobs:
 
         ## Evidence bar & pre-post verification
         - Verify every claim against the checked-out files before reporting it: read a symbol's declaration before claiming its return type, nullability, or thrown errors; read the full file or grep before claiming duplication, an unused symbol, or a missing file; treat versions resolved in lockfiles or toolchain manifests as real regardless of model training cutoff.
-        - Before calling `mcp__github_inline_comment__create_inline_comment`, re-check each candidate finding against the code: confirm the claimed path is reachable, not already handled by a caller, guard, or schema, and anchored on the exact changed `path` and `line`. Drop theoretical ("might be null", "could fail") or unsubstantiated concerns.
+        - Before running `scripts/review-threads.sh comment`, re-check each candidate finding against the code: confirm the claimed path is reachable, not already handled by a caller, guard, or schema, and anchored on the exact changed `path` and `line`. Drop theoretical ("might be null", "could fail") or unsubstantiated concerns.
         - Restraint & exclusions: do not act as a linter, formatter, or typechecker; do not report or speculate on CI status; do not ask for new comments, docstrings, or unrequested tests; between two equally correct designs, prefer less code and never suggest abstractions, shims, or dependencies without a concrete bug in this diff.
 
         ## Writing style for comments
@@ -80,7 +75,7 @@ jobs:
 
         ## Posting and review state
         - Use `gh pr comment ${{ github.event.pull_request.number }}` for top-level feedback only when an issue is cross-file or cannot be anchored on a changed line.
-        - Use `mcp__github_inline_comment__create_inline_comment` (with `confirmed: true`) for specific code issues on changed lines.
+        - Use `scripts/review-threads.sh comment ${{ github.event.pull_request.number }} <path> <line> '<body>'` for specific code issues on changed lines. `<line>` is the line number in the new version of the file. Pass the body as one single-quoted argument and write any apostrophe in it as `'\''`.
         - Only post GitHub comments; do not submit review text as messages.
         - For each unresolved thread whose first comment author is `github-actions`: when the finding is fixed at HEAD, or a reply answers it and the answer holds up against the code (accept plausible answers about unobservable external state such as already-applied live database migrations without arguing a second time), run `scripts/review-threads.sh resolve ${{ github.event.pull_request.number }} <thread id>` and post nothing about it.
         - Never post a comment saying an earlier finding is fixed or resolved; resolving the thread is the only acknowledgement. Leave threads that are still valid open and never resolve a thread started by another author.
@@ -94,30 +89,56 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
+      - name: Install Claude Code
+        run: curl -fsSL https://claude.ai/install.sh | bash -s -- stable
+
       - name: Run Claude review (API)
         id: claude_api
         continue-on-error: ${{ env.HAS_OAUTH_TOKEN == 'true' }}
-        uses: anthropics/claude-code-action@v1
-        with:
-          anthropic_federation_rule_id: ${{ env.WIF_FEDERATION_RULE_ID }}
-          anthropic_organization_id: ${{ env.WIF_ORGANIZATION_ID }}
-          anthropic_service_account_id: ${{ env.WIF_SERVICE_ACCOUNT_ID }}
-          anthropic_workspace_id: ${{ env.WIF_WORKSPACE_ID }}
-          github_token: ${{ github.token }}
-          show_full_output: true
-          prompt: ${{ env.REVIEW_PROMPT }}
-          claude_args: ${{ env.REVIEW_CLAUDE_ARGS }}
+        shell: bash
+        env:
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ env.WIF_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ env.WIF_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ env.WIF_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ env.WIF_WORKSPACE_ID }}
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/claude-identity-token
+          GH_TOKEN: ${{ github.token }}
+        run: &review_run |
+          umask 077
+          export PATH="$HOME/.local/bin:$PATH"
+          if [ -n "${ANTHROPIC_IDENTITY_TOKEN_FILE:-}" ]; then
+            write_identity_token() {
+              local jwt
+              jwt=$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+                "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -er .value) || return 1
+              echo "::add-mask::$jwt"
+              printf '%s' "$jwt" > "$ANTHROPIC_IDENTITY_TOKEN_FILE.new"
+              mv "$ANTHROPIC_IDENTITY_TOKEN_FILE.new" "$ANTHROPIC_IDENTITY_TOKEN_FILE"
+            }
+            write_identity_token
+            (while sleep 240; do write_identity_token || true; done) &
+            refresher=$!
+            trap 'kill "$refresher"; rm -f "$ANTHROPIC_IDENTITY_TOKEN_FILE"' EXIT
+          fi
+          printf '%s' "$REVIEW_PROMPT" \
+            | env -u ACTIONS_ID_TOKEN_REQUEST_URL -u ACTIONS_ID_TOKEN_REQUEST_TOKEN \
+              claude -p --model opus --fallback-model sonnet \
+                --append-system-prompt "Follow the repo rules in AGENTS.md." \
+                --setting-sources user \
+                --allowedTools "$REVIEW_ALLOWED_TOOLS" --disallowedTools Agent "Read(//**/claude-identity-token*)" \
+                --output-format stream-json --verbose \
+            | tee "$RUNNER_TEMP/claude-review.jsonl"
+          jq -es 'map(select(.type == "result")) | last | .is_error == false' \
+            "$RUNNER_TEMP/claude-review.jsonl" > /dev/null
 
       - name: Run Claude review (OAuth fallback)
         id: claude_oauth
         if: env.HAS_OAUTH_TOKEN == 'true' && steps.claude_api.outcome == 'failure'
-        uses: anthropics/claude-code-action@v1
-        with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          github_token: ${{ github.token }}
-          show_full_output: true
-          prompt: ${{ env.REVIEW_PROMPT }}
-          claude_args: ${{ env.REVIEW_CLAUDE_ARGS }}
+        shell: bash
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: *review_run
 
       - name: Warn on OAuth fallback
         if: steps.claude_api.outcome == 'failure' && steps.claude_oauth.outcome != 'skipped'
