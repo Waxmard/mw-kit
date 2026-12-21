@@ -120,13 +120,12 @@ jobs:
             refresher=$!
             trap 'kill "$refresher"; rm -f "$ANTHROPIC_IDENTITY_TOKEN_FILE"' EXIT
           fi
-          IFS=, read -ra allowed <<< "$REVIEW_ALLOWED_TOOLS"
           printf '%s' "$REVIEW_PROMPT" \
             | env -u ACTIONS_ID_TOKEN_REQUEST_URL -u ACTIONS_ID_TOKEN_REQUEST_TOKEN \
               claude -p --model opus --fallback-model sonnet \
                 --append-system-prompt "Follow the repo rules in AGENTS.md." \
                 --setting-sources user \
-                --allowedTools "${allowed[@]}" --disallowedTools Agent "Read(//**/claude-identity-token*)" \
+                --allowedTools "$REVIEW_ALLOWED_TOOLS" --disallowedTools Agent "Read(//**/claude-identity-token*)" \
                 --output-format stream-json --verbose \
             | tee "$RUNNER_TEMP/claude-review.jsonl"
           jq -es 'map(select(.type == "result")) | last | .is_error == false' \
