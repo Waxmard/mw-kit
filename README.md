@@ -33,7 +33,7 @@ scripts/
   build_manifest.py  regenerates MANIFEST.md from page frontmatter
   check-line-limit.sh  per-file line cap (CI gate)
   check-doc-budgets.sh  AGENTS.md byte budget from doc-budgets.json (CI gate)
-  review-threads.sh  lists and resolves PR review threads for claude-review
+  review-threads.sh  lists, resolves and comments on PR review threads for claude-review
   scope.py           the deterministic half of tooling-sync
 tests/               pytest for the scripts and the page-embedded checkers
 ```
