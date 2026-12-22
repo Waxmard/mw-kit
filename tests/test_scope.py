@@ -7,6 +7,9 @@ shell in main() is left to the integration smoke run.
 
 from __future__ import annotations
 
+import json
+import subprocess
+import sys
 from pathlib import Path
 
 import build_manifest
@@ -250,19 +253,106 @@ def _scoped_row(tool, page=None):
 
 def test_load_state_invalid_or_absent_is_none(tmp_path: Path):
     assert scope.load_state(tmp_path) is None
-    (tmp_path / scope.STATE_FILE).write_text("{not json")
+    state_file = tmp_path / ".git" / scope.STATE_FILE
+    state_file.parent.mkdir()
+    state_file.write_text("{not json")
     assert scope.load_state(tmp_path) is None
-    (tmp_path / scope.STATE_FILE).write_text('{"schema": 99, "tools": {}}')
+    state_file.write_text('{"schema": 99, "tools": {}}')
     assert scope.load_state(tmp_path) is None
 
 
 def test_load_state_valid_round_trips(tmp_path: Path):
-    (tmp_path / scope.STATE_FILE).write_text(
-        '{"schema": 1, "playbook_commit": "abc", "tools": {}}'
-    )
+    state_file = tmp_path / ".git" / scope.STATE_FILE
+    state_file.parent.mkdir()
+    state_file.write_text('{"schema": 1, "playbook_commit": "abc", "tools": {}}')
     state = scope.load_state(tmp_path)
     assert state is not None
     assert state["playbook_commit"] == "abc"
+
+
+def test_load_state_falls_back_to_legacy_root_file(tmp_path: Path):
+    (tmp_path / scope.LEGACY_STATE_FILE).write_text(
+        '{"schema": 1, "playbook_commit": "legacy", "tools": {}}'
+    )
+    state = scope.load_state(tmp_path)
+    assert state is not None
+    assert state["playbook_commit"] == "legacy"
+
+
+def test_load_state_prefers_git_dir_over_legacy_root_file(tmp_path: Path):
+    (tmp_path / scope.LEGACY_STATE_FILE).write_text(
+        '{"schema": 1, "playbook_commit": "legacy", "tools": {}}'
+    )
+    state_file = tmp_path / ".git" / scope.STATE_FILE
+    state_file.parent.mkdir()
+    state_file.write_text('{"schema": 1, "playbook_commit": "primary", "tools": {}}')
+    state = scope.load_state(tmp_path)
+    assert state is not None
+    assert state["playbook_commit"] == "primary"
+
+    state_file.write_text("{corrupt")
+    assert scope.load_state(tmp_path) is None
+
+
+def test_state_path_uses_git_common_dir_in_worktree(tmp_path: Path):
+    main_repo = tmp_path / "main"
+    worktree = tmp_path / "wt"
+    main_repo.mkdir()
+    subprocess.run(["git", "init", "-b", "main", str(main_repo)], check=True)
+    subprocess.run(
+        ["git", "-C", str(main_repo), "config", "user.email", "test@example.com"],
+        check=True,
+    )
+    subprocess.run(
+        ["git", "-C", str(main_repo), "config", "user.name", "Test"],
+        check=True,
+    )
+    (main_repo / "README.md").write_text("hi\n")
+    subprocess.run(["git", "-C", str(main_repo), "add", "README.md"], check=True)
+    subprocess.run(["git", "-C", str(main_repo), "commit", "-m", "init"], check=True)
+    subprocess.run(
+        ["git", "-C", str(main_repo), "worktree", "add", "-b", "wt", str(worktree)],
+        check=True,
+    )
+    assert (
+        scope.state_path(worktree)
+        == (main_repo / ".git" / "tooling-sync.json").resolve()
+    )
+
+
+def test_main_warns_for_legacy_root_state(tmp_path: Path, monkeypatch, capsys):
+    subprocess.run(["git", "init", "-b", "main", str(tmp_path)], check=True)
+    subprocess.run(
+        ["git", "-C", str(tmp_path), "config", "user.email", "test@example.com"],
+        check=True,
+    )
+    subprocess.run(
+        ["git", "-C", str(tmp_path), "config", "user.name", "Test"],
+        check=True,
+    )
+    legacy = tmp_path / scope.LEGACY_STATE_FILE
+    legacy.write_text('{"schema": 1, "playbook_commit": "abc", "tools": {}}')
+    monkeypatch.setattr(sys, "argv", ["scope.py", str(tmp_path)])
+
+    assert scope.main() == 0
+    untracked_plan = json.loads(capsys.readouterr().out)
+    assert any(
+        "legacy '.tooling-sync.json' found at repo root" in w
+        and ".git/tooling-sync.json" in w
+        for w in untracked_plan["warnings"]
+    )
+    assert untracked_plan["state"]["file"] == ".git/tooling-sync.json"
+
+    subprocess.run(
+        ["git", "-C", str(tmp_path), "add", "-f", scope.LEGACY_STATE_FILE], check=True
+    )
+    assert scope.main() == 0
+    tracked_plan = json.loads(capsys.readouterr().out)
+    assert any(
+        "legacy '.tooling-sync.json' is tracked at repo root" in w
+        and "git rm .tooling-sync.json" in w
+        for w in tracked_plan["warnings"]
+    )
 
 
 def test_annotate_state_no_state_marks_all_new():

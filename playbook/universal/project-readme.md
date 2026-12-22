@@ -72,4 +72,4 @@ Every repo needs a root `README.md` covering what the project is, how to run and
 - Document only what is implemented; read actual repo manifests and scripts instead of inventing commands.
 - **Monorepos:** `scripts/scope.py` checks `targets` at both repo root and component roots. If `targets_present` contains only `<component>/README.md` without a root `README.md`, treat root `README.md` as missing and create one summarizing the components and top-level commands.
 - Don't pad: a concise 40-line README with real commands beats a 300-line template with empty sections.
-- This page is named `project-readme.md` (not `readme.md`) to avoid colliding with `playbook/universal/README.md` on case-insensitive macOS filesystems; the tool identifier in reports and `.tooling-sync.json` is `readme`.
+- This page is named `project-readme.md` (not `readme.md`) to avoid colliding with `playbook/universal/README.md` on case-insensitive macOS filesystems; the tool identifier in reports and `.git/tooling-sync.json` is `readme`.

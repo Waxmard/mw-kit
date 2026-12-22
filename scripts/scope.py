@@ -4,7 +4,7 @@
 Given a repo path, prints one JSON scope plan: project structure, which
 playbook pages apply (by `detect` glob or `detect_content` regex), which
 `targets` exist, each page's `adopt_when` condition, and each page's recalled
-`.tooling-sync.json` decision with whether the page changed since.
+`.git/tooling-sync.json` decision with whether the page changed since.
 
 It never reads config contents or judges drift; that reasoning stays in the
 skill. Anything ambiguous lands in `needs_ask` instead of being guessed.
@@ -34,7 +34,8 @@ TEMPLATE_YAML_SUFFIXES = (
     ".tpl.yml",
 )
 
-STATE_FILE = ".tooling-sync.json"
+STATE_FILE = "tooling-sync.json"
+LEGACY_STATE_FILE = ".tooling-sync.json"
 STATE_SCHEMA = 1
 SETTLED_DECISIONS = {"synced", "declined", "override"}
 
@@ -152,20 +153,41 @@ def detect_structure(tracked: list[str]) -> dict[str, Any]:
     }
 
 
-def load_state(repo: Path) -> dict[str, Any] | None:
-    """A corrupt or wrong-schema file is treated as no state (full re-compare) rather
-    than an error — the skill rewrites it cleanly on the next apply.
-    """
-    p = repo / STATE_FILE
-    if not p.is_file():
+def state_path(repo: Path) -> Path:
+    if (repo / ".git").exists():
+        common = git(repo, "rev-parse", "--git-common-dir")
+        if common:
+            return (repo / common).resolve() / STATE_FILE
+    return repo / ".git" / STATE_FILE
+
+
+def display_state_path(repo: Path, path: Path) -> str:
+    try:
+        return str(path.resolve().relative_to(repo.resolve()))
+    except ValueError:
+        return str(path.resolve())
+
+
+def _read_state_file(path: Path) -> dict[str, Any] | None:
+    if not path.is_file():
         return None
     try:
-        data = json.loads(p.read_text())
+        data = json.loads(path.read_text())
     except (OSError, ValueError):
         return None
     if not isinstance(data, dict) or data.get("schema") != STATE_SCHEMA:
         return None
     return data
+
+
+def load_state(repo: Path) -> dict[str, Any] | None:
+    """A corrupt or wrong-schema file is treated as no state (full re-compare) rather
+    than an error — the skill rewrites it cleanly on the next apply.
+    """
+    primary = state_path(repo)
+    if primary.is_file():
+        return _read_state_file(primary)
+    return _read_state_file(repo / LEGACY_STATE_FILE)
 
 
 def playbook_head() -> str | None:
@@ -191,6 +213,7 @@ def annotate_state(
     state: dict[str, Any] | None,
     pb_head: str | None,
     known_tools: set[str] | None = None,
+    state_file: str = f".git/{STATE_FILE}",
 ) -> dict[str, Any]:
     """Attach a `state` block to each in-scope row and return a run-level summary.
 
@@ -247,7 +270,7 @@ def annotate_state(
 
     return {
         "present": state is not None,
-        "file": STATE_FILE,
+        "file": state_file,
         "playbook_commit_now": pb_head,
         "playbook_commit_at_last_sync": (state or {}).get("playbook_commit"),
         "last_sync": (state or {}).get("last_sync"),
@@ -385,7 +408,10 @@ def main() -> int:
     ap.add_argument(
         "--no-state",
         action="store_true",
-        help="ignore .tooling-sync.json and re-compare every in-scope tool",
+        help=(
+            "ignore local tooling-sync state (.git/tooling-sync.json) "
+            "and re-compare every in-scope tool"
+        ),
     )
     a = ap.parse_args()
     repo = Path(a.repo).resolve()
@@ -429,18 +455,33 @@ def main() -> int:
             "releases-github: multi-component repo — configure release-please "
             "for monorepo (no dedicated page)"
         )
+    target_state = state_path(repo)
+    state_file_display = display_state_path(repo, target_state)
     state = None if a.no_state else load_state(repo)
     state_summary = annotate_state(
         in_scope,
         state,
         playbook_head(),
         known_tools={p["tool"] for p in pages},
+        state_file=state_file_display,
     )
     warnings.extend(
         f"state: '{tool}' has a recorded decision but no playbook page "
-        "(page deleted or renamed) — drop it from .tooling-sync.json"
+        f"(page deleted or renamed) — drop it from {state_file_display}"
         for tool in state_summary["orphaned_tools"]
     )
+    if (repo / LEGACY_STATE_FILE).is_file():
+        if LEGACY_STATE_FILE in tracked:
+            warnings.append(
+                "state: legacy '.tooling-sync.json' is tracked at repo root — "
+                "remove it ('git rm .tooling-sync.json'); sync state now lives "
+                f"locally at '{state_file_display}'"
+            )
+        else:
+            warnings.append(
+                "state: legacy '.tooling-sync.json' found at repo root — "
+                f"remove it after sync writes '{state_file_display}'"
+            )
     if state_summary["unknown_commits"]:
         commits = ", ".join(c[:7] for c in state_summary["unknown_commits"])
         tools = ", ".join(
