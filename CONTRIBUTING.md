@@ -13,22 +13,21 @@ We follow [Conventional Commits](https://www.conventionalcommits.org/): `<type>(
 are used as normal. See [`.git-ai-instructions`](.git-ai-instructions) for this repo's
 type-classification deltas (e.g. new tool pages or recommendations use `feat`, config/frontmatter fixes use `fix`, and rewording uses `docs`).
 
-Let [git-ai](https://github.com/Waxmard/git-ai) draft a conventional commit from staged changes.
-Install the CLI once with `npm install -g @waxmard/git-ai` (or `uv tool install waxmard-git-ai` /
-`pip install waxmard-git-ai` — same CLI, needs `bash` on `PATH`), then:
+Let [git-wax](https://github.com/Waxmard/git-wax) draft a conventional commit from staged changes.
+Install the CLI once with `npm install -g @waxmard/git-wax` (or `brew install waxmard/tap/git-wax`), then:
 
     git add -A
-    git-ai commit                     # prints a Conventional Commits message to stdout — review it
-    git commit -m "$(git-ai commit)"  # …or commit with it in one line
+    git-wax commit                     # prints a Conventional Commits message to stdout — review it
+    git commit -m "$(git-wax commit)"  # …or commit with it in one line
 
-Run `git-ai setup` once to configure a provider.
+Run `git-wax setup` once to configure a provider.
 
 ## Pull Requests
 Always open one — even for small changes.
 
 - **Squash on merge.** The branch's WIP commits collapse into a single commit on `main`,
   so the **squashed title and body must be the real, conventional message** — that line is
-  what release tooling would read. Let git-ai draft it: `git-ai pr --base main`.
+  what release tooling would read. Let git-wax draft it: `git-wax pr --base main`.
 - **Reference the ticket.** If the change closes or relates to a ticket, add `#<ticketnum>`
   to the description so the PR links back to the issue.
 - **Keep it focused.** One logical change per PR keeps review and the history clean.
