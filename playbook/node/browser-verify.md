@@ -3,7 +3,7 @@ tool: browser-verify
 scope: node
 tier: optional
 summary: "Per-task agent browser drive of changed UI, scoped by a checked source map"
-targets: ["scripts/check-feature-map.mjs", "scripts/verify.sh", ".agents/skills/verify-*/SKILL.md", ".agents/skills/verify-*/features/README.md", "Makefile", "lefthook.yml", "AGENTS.md"]
+targets: ["scripts/check-feature-map.mjs", "scripts/verify.sh", ".agents/skills/verify-*/SKILL.md", ".agents/skills/verify-*/drive.mjs", ".agents/skills/verify-*/features/README.md", "Makefile", "lefthook.yml", "AGENTS.md"]
 detect: ["**/*.{tsx,jsx,svelte,vue}"]
 ---
 
@@ -11,9 +11,10 @@ detect: ["**/*.{tsx,jsx,svelte,vue}"]
 
 ## What
 
-The browser driver for [verify-loop](../universal/verify-loop.md): a repo-local agent skill that drives the app in a browser after a task changes UI. Four parts:
+The browser driver for [verify-loop](../universal/verify-loop.md): a repo-local agent skill that drives the app in a browser after a task changes UI. Five parts:
 
 - `.agents/skills/verify-<repo>/SKILL.md`: when to run, how to launch, drive, collect evidence and clean up.
+- `.agents/skills/verify-<repo>/drive.mjs`: opens the tab, waits for controls and fades, and lists what is on screen when a control is missing.
 - `.agents/skills/verify-<repo>/features/`: one file per feature area with drive bullets, plus a `README.md` holding the Index and the Source map (which feature files to drive for each UI source file).
 - `scripts/verify.sh`: `up` starts a dedicated local server, `down` stops it.
 - `scripts/check-feature-map.mjs`: fails when the feature files and the source disagree.
@@ -24,6 +25,7 @@ The browser driver for [verify-loop](../universal/verify-loop.md): a repo-local 
 
 - The Source map turns "what should I drive" into a lookup. The checker keeps the map complete: a new UI file with no line fails the commit.
 - Labels and ids written in feature files are checked against the source, so a renamed button fails `make ci` instead of a later drive.
+- Written advice about waiting did not stop missed controls. The helper builds the waits into the usual method names, so the agent gets them without remembering anything.
 
 ## Config
 
@@ -225,6 +227,83 @@ declare -F "$cmd" >/dev/null || die 'Usage: scripts/verify.sh up|down'
 "$cmd"
 ```
 
+### `.agents/skills/verify-<repo>/drive.mjs`
+
+Opens the tab and wraps omp's browser. Clicks, fills and waits allow 10 s for the control and let fades finish first. On a miss, the error lists the controls on screen. Set `DEVICE` and `DIALOGS` (`accept` or `dismiss`). Add the repo's own helpers, such as a storage reset or bottom navigation, to the returned object.
+
+```js
+const DEVICE = 'iPhone 15';
+const DIALOGS = 'dismiss';
+const TIMEOUT = 10_000;
+const MAX_FADE = 2_000;
+const ACTIONS = ['click', 'fill', 'type', 'check', 'uncheck', 'select'];
+
+export async function start(browser, url) {
+  const page = await browser.open({ name: 'verify', app: 'own' });
+  await page.emulate({ device: DEVICE });
+  await page.setDialogs(DIALOGS);
+  await page.goto(url);
+
+  const settle = () =>
+    page.evaluate(async (maxFade) => {
+      const fades = document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.playState === 'running' && animation.effect?.getComputedTiming().endTime !== Infinity,
+        )
+        .map((animation) => animation.finished);
+      await Promise.race([Promise.allSettled(fades), new Promise((resolve) => setTimeout(resolve, maxFade))]);
+    }, MAX_FADE);
+
+  const onScreen = async () => {
+    const { elements } = await page.observe({ viewportOnly: true });
+    return elements
+      .filter(({ name }) => name)
+      .slice(0, 40)
+      .map(({ role, name }) => `${role} "${name.slice(0, 60)}"`)
+      .join(', ');
+  };
+
+  const waitFor = async (selector, { state, hidden, timeout = TIMEOUT } = {}) => {
+    if (hidden || state === 'hidden' || state === 'detached') {
+      return page.waitForSelector(selector, { hidden: true, timeout });
+    }
+    try {
+      return await page.waitForSelector(selector, { visible: true, timeout });
+    } catch (error) {
+      throw new Error(`${error.message}\nOn screen: ${await onScreen()}`, { cause: error });
+    }
+  };
+
+  const actions = Object.fromEntries(
+    ACTIONS.map((action) => [
+      action,
+      async (selector, ...args) => {
+        await waitFor(selector);
+        await settle();
+        return page[action](selector, ...args);
+      },
+    ]),
+  );
+
+  return {
+    ...page,
+    ...actions,
+    waitFor,
+    waitForSelector: waitFor,
+    observe: async (options) => {
+      await settle();
+      return page.observe(options);
+    },
+    screenshot: async (options) => {
+      await settle();
+      return page.screenshot(options);
+    },
+  };
+}
+```
+
 ### `.agents/skills/verify-<repo>/SKILL.md`
 
 Frontmatter description, so the skill loads at the right moment:
@@ -250,10 +329,11 @@ Tab setup for `## Drive`:
 
 ```js
 const url = 'http://127.0.0.1:5199';
-const tab = await browser.open({ name: 'verify', url, app: 'own' });
-await tab.emulate({ device: 'iPhone 15' });
-await tab.setDialogs('dismiss');
+const { start } = await import(`${process.cwd()}/.agents/skills/verify-<repo>/drive.mjs`);
+const tab = await start(browser, url);
 ```
+
+Always open the tab with `start`, never `browser.open`.
 
 ### `.agents/skills/verify-<repo>/features/README.md`
 
@@ -362,5 +442,9 @@ The source glob is slashless on purpose: see the glob gotcha in [lefthook.md](..
 - Exclude test files from both regexes when tests sit beside the source. A label repeated in a test would satisfy the label check.
 - `verify.sh` must never reach shared data. Blank the backend variables on the start line, or start a throwaway backend as a second process and track its PID in `state.env` beside `DEV_PID`.
 - Use a port no other local server uses, so `verify-up` works while the user's own dev server is running.
-- Set the dialog policy right after opening the tab. A confirm raised on a tab with no policy hangs it.
-- Format both scripts with the repo's formatter. The error strings are the part to keep identical.
+- A confirm raised on a tab with no dialog policy hangs it. `start` sets the policy; to answer one confirm differently, call `tab.setDialogs` before the click and set it back after.
+- In omp's WebKit browser, `waitFor` and `waitForSelector` ignore `state: 'hidden'` and can return while the element is still there. Only `{ hidden: true }` works; `drive.mjs` translates the other form.
+- `tab.id(n).click()` does not wait for fades. Call `tab.observe()` right before it, which does.
+- `aria/` never matches a `<summary>`. Click collapsed sections by CSS.
+- Do not select a navigation link by `href` when the app changes that address, for example to reopen the last item. Select it by position or label inside its `nav`.
+- Format the scripts with the repo's formatter. The error strings are the part to keep identical.
