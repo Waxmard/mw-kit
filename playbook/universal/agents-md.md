@@ -16,7 +16,7 @@ Every repo needs a root `AGENTS.md` holding the standing instructions an agent n
 ## Why
 
 - Agents load this file every session. Without it they guess the check commands and repeat mistakes the repo already knows about.
-- Distinct from `README.md`, which is written for people (see [project-readme](./project-readme.md)). Size is capped by [doc-budgets](./doc-budgets.md).
+- Distinct from `README.md`, which is written for people (see [project-readme](./project-readme.md)).
 
 ## Config
 

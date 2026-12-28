@@ -1,6 +1,4 @@
 __pycache__/
 *.pyc
 .venv/
-.coverage
 junit.xml
-coverage.xml

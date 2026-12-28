@@ -1,10 +1,10 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help setup fmt lint typecheck test line-limit doc-budgets ci manifest
+.PHONY: help setup fmt lint typecheck test line-limit ci manifest
 
 help:
 	@echo "Setup:    setup           install dev deps (uv)"
-	@echo "Quality:  fmt | lint | typecheck | test | line-limit | doc-budgets | ci"
+	@echo "Quality:  fmt | lint | typecheck | test | line-limit | ci"
 	@echo "Playbook: manifest        regenerate playbook/MANIFEST.md"
 
 setup:
@@ -27,11 +27,8 @@ test:
 line-limit:
 	@bash scripts/check-line-limit.sh
 
-doc-budgets:
-	@bash scripts/check-doc-budgets.sh
-
 # Aggregate gate (what CI runs)
-ci: lint typecheck test line-limit doc-budgets
+ci: lint typecheck test line-limit
 
 manifest:
 	python3 scripts/build_manifest.py

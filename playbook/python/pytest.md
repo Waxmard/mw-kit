@@ -2,7 +2,7 @@
 tool: pytest
 scope: python
 tier: baseline
-summary: "pytest config; coverage and async settings only where a repo uses them"
+summary: "pytest config; async settings only where a repo uses them"
 targets: ["pyproject.toml"]
 detect: ["**/*.py"]
 ---
@@ -11,7 +11,7 @@ detect: ["**/*.py"]
 
 ## What
 
-[pytest](https://docs.pytest.org/) for tests; `pytest-cov` for coverage in repos that run it.
+[pytest](https://docs.pytest.org/) for tests.
 
 ## Config
 
@@ -22,28 +22,6 @@ dev = ["pytest"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-```
-
-### Only when a command runs coverage
-
-A Makefile target, CI step, hook, or pytest `addopts` passes `--cov`. Without one, the dependency and both tables are never read; leave them out.
-
-```toml
-[dependency-groups]
-dev = ["pytest-cov"]
-
-[tool.coverage.run]
-source = ["app"]
-
-[tool.coverage.report]
-exclude_lines = [
-    "pragma: no cover",
-    "def __repr__",
-    "raise AssertionError",
-    "raise NotImplementedError",
-    "if __name__ == .__main__.:",
-    "if TYPE_CHECKING:",
-]
 ```
 
 ### Only when tests are async (FastAPI / SQLAlchemy services)
@@ -57,35 +35,13 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 ```
 
-When the coverage block also applies, add to `[tool.coverage.run]`:
-
-```toml
-concurrency = ["greenlet", "thread"]
-omit = [
-    "app/__init__.py",
-    "app/main.py",
-    "app/settings.py",
-    "app/db/database.py",
-    "app/*/__init__.py",
-]
-```
-
-### Omit list
-
-Bootstrap files (`main.py`, `settings.py`, `database.py`) wire dependencies and have meaningful test value only via integration runs. Excluding them gives a meaningful unit-test coverage number.
-
-### `concurrency = ["greenlet", "thread"]`
-
-Required for async SQLAlchemy with greenlet executors. Without it, coverage doesn't see code that runs inside greenlet contexts.
-
 ## Commands
 
 ```bash
 uv run pytest                                       # all tests
 uv run pytest tests/test_items.py                   # one file
 uv run pytest -k "test_name"                        # filter
-uv run pytest --cov=app --cov-report=term-missing   # with coverage
-uv run pytest --junitxml=junit.xml --cov --cov-report=term-missing --cov-report=xml:coverage.xml  # CI reports (JUnit + Cobertura)
+uv run pytest --junitxml=junit.xml                  # CI report (JUnit)
 ```
 
 ## Gotchas

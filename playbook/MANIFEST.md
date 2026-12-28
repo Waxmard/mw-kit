@@ -18,7 +18,6 @@ Machine-readable index of every playbook page. Source of truth = each page's YAM
 | `codeowners` | baseline | Required reviewers auto-assigned per path | `.github/CODEOWNERS` | — | [universal/codeowners.md](universal/codeowners.md) |
 | `conventional-commits` | baseline | Commit message format feeding release tooling | — | — | [universal/conventional-commits.md](universal/conventional-commits.md) |
 | `dependabot` | baseline | GitHub-native dependency update PRs | `.github/dependabot.yml` | — | [universal/dependabot.md](universal/dependabot.md) |
-| `doc-budgets` | optional | Ratcheting byte ceilings for standing docs like AGENTS.md | `scripts/check-doc-budgets.sh`, `doc-budgets.json` | `AGENTS.md` | [universal/doc-budgets.md](universal/doc-budgets.md) |
 | `dockerfile` | baseline | Dockerfile + .dockerignore: digest-pinned Chainguard base, uv venv stage, non-root, build-time import check | `Dockerfile`, `.dockerignore` | `Dockerfile`, `**/Dockerfile*` | [universal/dockerfile.md](universal/dockerfile.md) |
 | `github-settings` | baseline | Repo settings, default-branch ruleset, Actions token, Dependabot alerts via gh api | — | — | [universal/github-settings.md](universal/github-settings.md) |
 | `lefthook` | baseline | Git hooks with autofix + restage (stage_fixed) | `lefthook.yml` | — | [universal/lefthook.md](universal/lefthook.md) |
@@ -34,7 +33,7 @@ Machine-readable index of every playbook page. Source of truth = each page's YAM
 | Tool | Tier | Summary | Targets | Detect | Page |
 |---|---|---|---|---|---|
 | `mypy` | baseline | Static type checker, strict mode | `pyproject.toml` | `**/*.py` | [python/mypy.md](python/mypy.md) |
-| `pytest` | baseline | pytest config; coverage and async settings only where a repo uses them | `pyproject.toml` | `**/*.py` | [python/pytest.md](python/pytest.md) |
+| `pytest` | baseline | pytest config; async settings only where a repo uses them | `pyproject.toml` | `**/*.py` | [python/pytest.md](python/pytest.md) |
 | `ruff` | baseline | Lint + format (replaces flake8 + isort + black + bandit-partial) | `pyproject.toml` | `**/*.py` | [python/ruff.md](python/ruff.md) |
 | `tach` | optional | Enforce Python module dependency boundaries and forbid cycles | `tach.toml` | `pyproject.toml`, `**/*.py` | [python/tach.md](python/tach.md) |
 | `uv` | baseline | Fast Python package manager + venv + lockfile | `pyproject.toml`, `uv.lock` | `pyproject.toml`, `**/*.py` | [python/uv.md](python/uv.md) |

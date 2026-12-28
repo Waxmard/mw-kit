@@ -78,8 +78,7 @@ package = false              # explicit non-package (virtual) project
 - `uv sync` works locally; in Docker use `uv sync --frozen --no-install-project`
   and copy `app/` into the image separately. Full image conventions (base,
   non-root, import check): [dockerfile](../universal/dockerfile.md).
-- pytest finds the flat package via `pythonpath = ["."]`; coverage targets
-  `source = ["app"]`.
+- pytest finds the flat package via `pythonpath = ["."]`.
 
 Pick packaged (`src/` + `[build-system]`) only when something actually imports
 or installs the project. Most services are apps — skip the ceremony.

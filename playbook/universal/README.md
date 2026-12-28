@@ -16,7 +16,6 @@ Tooling decisions applicable to every project regardless of language.
 - [claude-review.md](./claude-review.md) — optional Claude Code review on every non-draft pull request
 - [dependabot.md](./dependabot.md) — automated dep updates (GH Actions + npm + uv)
 - [dockerfile.md](./dockerfile.md) — Dockerfile + .dockerignore: digest-pinned Chainguard base, uv venv stage, non-root, build-time import check
-- [doc-budgets.md](./doc-budgets.md) — ratcheting byte ceilings for standing docs like AGENTS.md
 - [verify-loop.md](./verify-loop.md) — optional per-task agent drive of changed behavior
 - [project-readme.md](./project-readme.md) — project README: purpose, runnable commands, and layout
 - [agents-md.md](./agents-md.md) — root AGENTS.md: standing agent instructions with real commands and repo rules

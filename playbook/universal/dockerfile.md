@@ -89,8 +89,6 @@ dist/
 .ruff_cache/
 .uv-cache/
 .cache/
-.coverage
-htmlcov/
 tests/
 docs/
 node_modules/
