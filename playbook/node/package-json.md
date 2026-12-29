@@ -68,11 +68,13 @@ Retain framework sync alongside existing hook preparation; do not replace it wit
 
 ```ini
 engine-strict=true
-min-release-age=7
+min-release-age=3
 ```
 
-`min-release-age` excludes package versions published within the last seven days
-from resolution. Security fixes blocked by this window fail loudly; temporarily add
+`min-release-age` excludes package versions published within the last three days
+from resolution. Keep it equal to `cooldown.default-days` in `.github/dependabot.yml`
+([dependabot](../universal/dependabot.md)): with a longer npm window, Dependabot opens
+updates that npm refuses to lock. Security fixes blocked by this window fail loudly; temporarily add
 the package to `min-release-age-exclude[]` when a verified urgent fix cannot wait.
 Requires npm 11.10 or newer.
 
