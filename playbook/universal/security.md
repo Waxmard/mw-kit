@@ -11,10 +11,10 @@ adopt_when: "the repo has source code or dependencies to scan"
 
 ## What
 
-Three scanners running on every PR + weekly cron, results uploaded as SARIF to GitHub Code Scanning:
+Up to three scanners running on every PR + weekly cron, results uploaded as SARIF to GitHub Code Scanning:
 
 1. **semgrep** — SAST against curated rule packs.
-2. **trivy fs** — vuln + secret scan of dependencies and the filesystem.
+2. **trivy fs** — vuln + secret scan of dependencies and the filesystem, in repos that commit a lockfile.
 3. **trivy image** — vuln scan of built container images, in repos that build one.
 
 ## Why
@@ -60,6 +60,13 @@ jobs:
         with:
           sarif_file: semgrep.sarif
           category: semgrep
+```
+
+### Only when the repo commits a dependency lockfile or manifest Trivy reads
+
+Examples: `uv.lock`, `package-lock.json`, `go.mod`, `Package.resolved`. Without one, Trivy has no dependencies to check, and its secret scan mostly repeats semgrep's `p/secrets`. Add this job under `jobs:`:
+
+```yaml
   trivy-fs:
     runs-on: ubuntu-latest
     steps:
@@ -108,7 +115,7 @@ Add this job under `jobs:`:
 
 ### Only when the repo is private without GitHub Advanced Security
 
-Code scanning rejects every SARIF upload there (`Code scanning is not enabled`). Check with `gh api repos/<owner>/<repo> --jq '[.private, .security_and_analysis]'`: private, with no `enabled` status for `advanced_security` or `code_security`, means this block. Use it in place of the main block's `permissions:` and `jobs:`. The scans gate on exit codes and findings stay in the job logs.
+Code scanning rejects every SARIF upload there (`Code scanning is not enabled`). Check with `gh api repos/<owner>/<repo> --jq '[.private, .security_and_analysis]'`: private, with no `enabled` status for `advanced_security` or `code_security`, means this block. Use it in place of the main block's `permissions:` and `jobs:`. The scans gate on exit codes and findings stay in the job logs. Include `trivy-fs` only when the lockfile condition above holds.
 
 ```yaml
 permissions:
