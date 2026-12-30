@@ -11,7 +11,7 @@ adopt_when: "the repo has a formatter, linter, or typechecker that can run on st
 
 ## What
 
-[lefthook](https://lefthook.dev/) runs git hooks (pre-commit, pre-push) in parallel against staged files.
+[lefthook](https://lefthook.dev/) runs git hooks in parallel against staged files. Use it for fast checks: format, lint, typecheck. Test suites run in CI (see [ci-github](./ci-github.md)).
 
 ## Why
 
@@ -87,3 +87,4 @@ running `uv run ruff …` inside it.
   Prefer the slashless form. Reach for a path glob only to pin a specific location, and then mind both traps above. Always verify a glob change with a staged probe (`git add` a file at each depth, `lefthook run pre-commit`).
 - **Never `root: .`.** Repo root is already the default cwd, so it does nothing — and worse, lefthook strips the leading dot of a dotfile under it, passing a staged `.release-please-manifest.json` to the command as `./release-please-manifest.json`. The tool then errors `No files matching the pattern`. Omit `root` for repo-root commands; use it only for a real subdirectory (`root: frontend/`).
 - Keep `uv audit --locked` out of `lefthook.yml` (run it in CI instead) so local commits remain offline-capable.
+- **A hook that runs a test suite is drift.** This covers `pre-commit` and `pre-push`, in any language. Move the suite to the repo's CI workflow ([ci-github](./ci-github.md), or [ci-paths](../monorepo/ci-paths.md) in a monorepo), then remove the hook. If it was the repo's last hook, run `lefthook uninstall` before deleting `lefthook.yml`, or the installed scripts stay in `.git/hooks`.

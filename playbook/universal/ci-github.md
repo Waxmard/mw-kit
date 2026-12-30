@@ -18,6 +18,10 @@ its root, this page applies; if it has multiple subprojects, use `ci-paths` inst
 
 ## Why
 
+- **Test suites run in CI, not in git hooks.** This applies to every repo, whatever its
+  stack or layout. A test hook delays every commit or push, can be skipped with
+  `--no-verify`, and repeats what CI runs. Make the CI job a required check (see
+  [github-settings](./github-settings.md)) so a failing test blocks the merge.
 - One required status check per repo, always run (no path filter to misfire — see the
   required-checks trap in [ci-paths](../monorepo/ci-paths.md)).
 - Mirrors the local entrypoint, so "green locally" and "green in CI" mean the same

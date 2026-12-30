@@ -29,8 +29,3 @@ pre-commit:
     uv-lock-check:
       glob: "{pyproject.toml,uv.lock}"
       run: uv lock --check
-
-pre-push:
-  commands:
-    ci:
-      run: make typecheck test
