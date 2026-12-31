@@ -146,4 +146,4 @@ pre-commit:
 
 ## Gotchas
 
-- Treat the cap as a guardrail. Split along cohesive boundaries, not arbitrary lines; document why you raise the threshold.
+- Split along cohesive boundaries, not arbitrary lines; document why you raise the threshold.

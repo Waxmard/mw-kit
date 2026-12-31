@@ -68,7 +68,7 @@ jobs:
           APPLE_DEVELOPMENT_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_DEVELOPMENT_CERTIFICATE_PASSWORD }}
 ```
 
-Release commits on `main` update `CHANGELOG.md` (or `version.txt` when `release-please` uses `release-type: simple`), so filtering `push` to `paths: ['CHANGELOG.md']` triggers TestFlight uploads on `main` release commits while skipping ordinary pull-request merges and keeping runs visible under `branch:main`. Manual runs build the commit captured for the selected ref when the run started.
+Release commits on `main` update `CHANGELOG.md`, so filtering `push` to `paths: ['CHANGELOG.md']` triggers TestFlight uploads on `main` release commits while skipping ordinary pull-request merges and keeping runs visible under `branch:main`. Manual runs build the commit captured for the selected ref when the run started.
 
 Delivery does not wait for continuous integration (CI). Retain the repository's required checks and release controls.
 
@@ -82,7 +82,7 @@ For the nested Expo example, replace the dependency-install step with this one. 
 
 The following ordered shell blocks form one consumer-owned `scripts/build-ios-testflight.sh`, not separate shell sessions. Copy the first block, exactly one preparation block, and the final common block in that order. The first block uses the repository root as the app root; for the nested Expo example, change `APP_DIR="$ROOT"` to `APP_DIR="$ROOT/frontend"`. Use the app's existing team and bundle identity, and set an explicit build number for standalone script runs.
 
-Start the script by validating the required inputs and version, then set up the temporary keychain and check the development identity. These steps happen before native preparation. The keychain search list is restored and temporary files are removed on exit. Do not enable shell tracing or print private values.
+Do not enable shell tracing or print private values.
 
 ```bash
 #!/bin/bash

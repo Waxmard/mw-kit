@@ -106,7 +106,7 @@ When CI has egress to `api.osv.dev`, run `uv audit --locked` as a standalone CI 
   - **Published library** (others `pip install` it): keep the floor **broad** (two or more minors below newest). A high floor makes uv/pip *refuse to install* for anyone on an older interpreter — only raise it when you actually need a newer feature.
   Either way, the floor is independent of the version you dev on (the [mise](../universal/mise.md) pin) — keep that on the newest stable regardless.
 - `uv run` activates the venv per-command; don't `source .venv/bin/activate` manually.
-- Minimal/Chainguard Python images set `ENTRYPOINT ["/usr/bin/python"]`, so setting `ENTRYPOINT` (not `CMD`) to `/app/.venv/bin/...` is required to use the virtualenv's packages.
+- Chainguard Python images set `ENTRYPOINT ["/usr/bin/python"]`; clear it with `ENTRYPOINT []` before `CMD`, as in [dockerfile](../universal/dockerfile.md).
 - `uv audit` currently requires `[tool.uv] preview-features = ["audit-command"]` and a recent `uv` CLI/image; keep the CI `uv` version current or treat the job as opt-in on repos pinned to older `uv`.
 - `uv audit` queries `https://api.osv.dev/v1/querybatch` with no offline mode; omit the CI `uv-audit` job on egress-filtered or air-gapped runners (rely on `trivy-fs` instead) while keeping `[tool.uv] preview-features = ["audit-command"]` if developers run `uv audit --locked` locally.
 - Omit `exclude-newer` in `[tool.uv]` — hard resolver cooldowns block urgent CVE patches, while Dependabot (`cooldown`) already enforces cooldowns on routine bumps. If Semgrep's `package_managers.uv.uv-missing-dependency-cooldown` rule flags `[tool.uv]`, suppress it inline with `# nosemgrep: package_managers.uv.uv-missing-dependency-cooldown.uv-missing-dependency-cooldown`.

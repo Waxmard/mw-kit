@@ -51,8 +51,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: |
+          # pin to latest stable
           docker run --rm -v "$PWD:/work" -w /work --entrypoint "" \
-            ghcr.io/yannh/kubeconform:vX.Y.Z-alpine \ # pin to latest stable
+            ghcr.io/yannh/kubeconform:vX.Y.Z-alpine \
             sh -c '
               find . -type f \( -name "*.yaml" -o -name "*.yml" \) -not -path "./.git/*" \
                 -exec grep -lE "^kind:" {} + \
@@ -87,8 +88,9 @@ jobs:
       - uses: actions/checkout@v7
       - run: |
           mkdir -p rendered
+          # pin to latest stable
           docker run --rm -v "$PWD:/work" -w /work --entrypoint "" \
-            registry.k8s.io/kustomize/kustomize:vX.Y.Z \ # pin to latest stable
+            registry.k8s.io/kustomize/kustomize:vX.Y.Z \
             sh -c '
               for f in $(find . -name kustomization.yaml -not -path "./base/*"); do
                 dir=$(dirname "$f")
@@ -110,8 +112,9 @@ jobs:
           name: rendered-manifests
           path: rendered/
       - run: |
+          # pin to latest stable
           docker run --rm -v "$PWD:/work" -w /work --entrypoint "" \
-            ghcr.io/yannh/kubeconform:vX.Y.Z-alpine \ # pin to latest stable
+            ghcr.io/yannh/kubeconform:vX.Y.Z-alpine \
             /kubeconform -strict -summary -ignore-missing-schemas \
               -schema-location default \
               -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \

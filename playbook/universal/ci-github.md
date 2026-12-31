@@ -86,15 +86,7 @@ use mise, use `actions/setup-node@v7` with its existing version file instead.
 
 ## Auto-cancel superseded runs
 
-When you push a fixup to a PR, the run testing the previous commit is now wasted —
-cancel it. GitHub's `concurrency` block does this: runs sharing a `group` can't overlap,
-and `cancel-in-progress` kills the older one when a newer starts.
-
-`group` keys on the ref, so each branch/PR gets its own lane — a push to one PR never
-cancels another's run. `cancel-in-progress` is gated to `pull_request` on purpose: on
-`main` you usually want **every** commit to get a full run (each may build/deploy), so
-rapid pushes shouldn't cancel each other. Drop the `${{ ... }}` for a bare `true` only
-if no job on `main` has side effects you'd lose by cancelling.
+`cancel-in-progress` is gated to `pull_request` so every commit on `main` gets a full run.
 
 ## Generated-file freshness gate
 
@@ -118,9 +110,6 @@ committed. Same pattern works for any deterministic generator.
   bumps them (see [dependabot](./dependabot.md)). Exception: `astral-sh/setup-uv` dropped floating major tags in v8 for immutable releases and requires a full `@vX.Y.Z` tag.
 - **`cache-dependency-glob` must point at the lockfile** (`uv.lock` / `package-lock.json`),
   not the manifest — the lock is what determines the resolved tree.
-- **Don't duplicate command lists** between `ci.yml` and the command it calls. One
-  entrypoint step (`make ci` / `npm run ci`); the Makefile or script owns the steps.
-  Drift between them is the whole failure mode this avoids.
 - **Don't `cancel-in-progress: true` a deploy/release workflow.** Cancelling a
   half-finished deploy or publish leaves things torn. Gating to `pull_request` (above)
   already exempts `main`; if a workflow *only* deploys, leave `cancel-in-progress` off

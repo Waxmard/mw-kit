@@ -12,7 +12,7 @@ adopt_when: "two or more people have write access to the repo"
 ## What
 
 Maps path globs to owners. Owners of a touched path are auto-requested on the PR;
-their approval is **required to merge** only when the ruleset sets `require_code_owner_review: true`.
+their approval is **required to merge** only when the [github-settings](./github-settings.md) ruleset sets `require_code_owner_review: true`.
 
 ## Why
 
@@ -31,9 +31,6 @@ their approval is **required to merge** only when the ruleset sets `require_code
 
 /.github/CODEOWNERS     @{{owner}}
 ```
-
-To block merges on owner approval, set `require_code_owner_review: true` in the [github-settings](./github-settings.md) ruleset.
-
 
 ## Gotchas
 

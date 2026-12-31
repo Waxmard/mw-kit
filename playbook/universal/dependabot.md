@@ -61,6 +61,18 @@ updates:
         update-types: ["minor", "patch"]
     commit-message:
       prefix: "chore(deps)"
+
+  - package-ecosystem: "docker" # directory containing the Dockerfile
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3 # nosemgrep: package_managers.dependabot.dependabot-missing-cooldown.dependabot-missing-cooldown
+    groups:
+      docker:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore(deps)"
 ```
 
 `cooldown` holds a release back for three days before opening a PR — a supply-chain buffer so a compromised or broken version gets yanked/fixed before it lands. The `# nosemgrep:` pragma silences Semgrep's rule that hardcodes a 7-day minimum. **Version updates only; security updates bypass it entirely**, so vuln fixes are not delayed. Aligns with [security](./security.md). Want majors to soak longer → split by semver: `semver-major-days: 30`, `semver-minor-days: 7`, `semver-patch-days: 3` (SemVer-aware managers only — npm/uv yes; Docker tags / GH Actions fall back to `default-days`).

@@ -1,8 +1,7 @@
 """Unit tests for scope.py — the branchy, load-bearing logic the skill depends on.
 
 Covers the pure functions (glob matching, structure detection) and scope_pages
-end-to-end with synthetic pages. The git/argparse/IO
-shell in main() is left to the integration smoke run.
+end-to-end with synthetic pages. main() is not covered.
 """
 
 from __future__ import annotations

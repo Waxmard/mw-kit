@@ -78,10 +78,6 @@ updates that npm refuses to lock. Security fixes blocked by this window fail lou
 the package to `min-release-age-exclude[]` when a verified urgent fix cannot wait.
 Requires npm 11.10 or newer.
 
-## Root package.json (monorepo dev tooling)
-
-If the repo isn't a JS project but needs lefthook installed, see [lefthook](../universal/lefthook.md#install).
-
 ## Overrides
 
 For peer-dep conflicts:

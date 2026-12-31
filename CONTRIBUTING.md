@@ -33,8 +33,7 @@ Always open one — even for small changes.
 - **Keep it focused.** One logical change per PR keeps review and the history clean.
 
 ## Review & Approval
-- A [CODEOWNER](.github/CODEOWNERS) is auto-requested; one human
-  approval is required to merge.
+- A [CODEOWNER](.github/CODEOWNERS) is auto-requested; no approval is required to merge.
 
 ## Deploys & Releases
 No automated release tooling yet — no tags or `CHANGELOG.md` exist. If that changes,
