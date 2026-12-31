@@ -24,7 +24,7 @@ from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
 
-from build_manifest import PLAYBOOK, ROOT, as_list, load_pages
+from build_manifest import ROOT, as_list, load_pages
 
 PROJECT_MANIFESTS = ["pyproject.toml", "package.json", "go.mod"]
 TEMPLATE_YAML_SUFFIXES = (
@@ -35,7 +35,6 @@ TEMPLATE_YAML_SUFFIXES = (
 )
 
 STATE_FILE = "tooling-sync.json"
-LEGACY_STATE_FILE = ".tooling-sync.json"
 STATE_SCHEMA = 1
 SETTLED_DECISIONS = {"synced", "declined", "override"}
 
@@ -168,26 +167,17 @@ def display_state_path(repo: Path, path: Path) -> str:
         return str(path.resolve())
 
 
-def _read_state_file(path: Path) -> dict[str, Any] | None:
-    if not path.is_file():
-        return None
+def load_state(repo: Path) -> dict[str, Any] | None:
+    """A corrupt or wrong-schema file is treated as no state (full re-compare) rather
+    than an error — the skill rewrites it cleanly on the next apply.
+    """
     try:
-        data = json.loads(path.read_text())
+        data = json.loads(state_path(repo).read_text())
     except (OSError, ValueError):
         return None
     if not isinstance(data, dict) or data.get("schema") != STATE_SCHEMA:
         return None
     return data
-
-
-def load_state(repo: Path) -> dict[str, Any] | None:
-    """A corrupt or wrong-schema file is treated as no state (full re-compare) rather
-    than an error — the skill rewrites it cleanly on the next apply.
-    """
-    primary = state_path(repo)
-    if primary.is_file():
-        return _read_state_file(primary)
-    return _read_state_file(repo / LEGACY_STATE_FILE)
 
 
 def playbook_head() -> str | None:
@@ -274,9 +264,6 @@ def annotate_state(
         "playbook_commit_now": pb_head,
         "playbook_commit_at_last_sync": (state or {}).get("playbook_commit"),
         "last_sync": (state or {}).get("last_sync"),
-        "playbook_unchanged": bool(
-            state and pb_head and (state or {}).get("playbook_commit") == pb_head
-        ),
         "settled_tools": sorted(settled),
         "stale_tools": sorted(stale),
         "new_tools": sorted(fresh),
@@ -425,14 +412,6 @@ def main() -> int:
         )
         return 1
     repo = Path(toplevel)
-    if not (PLAYBOOK / "MANIFEST.md").is_file():
-        print(
-            json.dumps(
-                {"preflight": {"ok": False, "error": "playbook MANIFEST.md not found"}},
-                indent=2,
-            )
-        )
-        return 1
 
     tracked = (git(repo, "ls-files") or "").splitlines()
 
@@ -470,18 +449,6 @@ def main() -> int:
         f"(page deleted or renamed) — drop it from {state_file_display}"
         for tool in state_summary["orphaned_tools"]
     )
-    if (repo / LEGACY_STATE_FILE).is_file():
-        if LEGACY_STATE_FILE in tracked:
-            warnings.append(
-                "state: legacy '.tooling-sync.json' is tracked at repo root — "
-                "remove it ('git rm .tooling-sync.json'); sync state now lives "
-                f"locally at '{state_file_display}'"
-            )
-        else:
-            warnings.append(
-                "state: legacy '.tooling-sync.json' found at repo root — "
-                f"remove it after sync writes '{state_file_display}'"
-            )
     if state_summary["unknown_commits"]:
         commits = ", ".join(c[:7] for c in state_summary["unknown_commits"])
         tools = ", ".join(
