@@ -49,6 +49,7 @@ case "${1:-}" in
     path="${3:?$usage}"
     line="${4:?$usage}"
     body="${5:?$usage}"
+    [[ $line =~ ^[0-9]+$ ]] || { echo "$usage" >&2; exit 2; }
     sha=$(git rev-parse HEAD)
     gh api "repos/$GITHUB_REPOSITORY/pulls/$pr/comments" \
       -f body="$body" -f path="$path" -F line="$line" -f side=RIGHT -f commit_id="$sha" \

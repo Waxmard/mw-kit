@@ -99,7 +99,7 @@ Hook: see [lefthook](../universal/lefthook.md).
 
 ## Gotchas
 
-- Run lint **before** format, both with `stage_fixed: true` — format may rewrite lint-fixed code, both autofix layers compose cleanly.
+- Run lint **before** format, chained in one hook with `stage_fixed: true`. As separate hooks under `parallel: true` they rewrite the same files at once and can drop each other's changes.
 - **`target-version` must match the lowest runtime, not the newest.** Code loaded by another project's interpreter (plugins, scripts loaded via `importlib`) must target *that* project's `requires-python`.
 - Do not set global `fix = true` in `[tool.ruff]` — it mutates files during CI `ruff check .`; pass `--fix` explicitly in local commands and pre-commit hooks.
 - A deliberate catch-all at a process boundary (request handler, worker loop) goes in `per-file-ignores` as `BLE001` for that file. Avoid inline `# noqa` / `# type: ignore` where a file-level ignore or type fix works; `PGH` rejects blanket suppressions and `RUF100` catches unused ones.

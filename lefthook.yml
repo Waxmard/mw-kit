@@ -1,14 +1,9 @@
 pre-commit:
   parallel: true
   commands:
-    ruff-lint:
+    ruff:
       glob: "*.py"
-      run: uv run --locked ruff check --fix {staged_files}
-      stage_fixed: true
-
-    ruff-format:
-      glob: "*.py"
-      run: uv run --locked ruff format {staged_files}
+      run: uv run --locked ruff check --fix {staged_files} && uv run --locked ruff format {staged_files}
       stage_fixed: true
 
     line-limit:

@@ -35,16 +35,10 @@ pre-commit:
       run: npm run check:staged -- {staged_files}
       stage_fixed: true
 
-    ruff-lint:
+    ruff:
       root: fastapi/
       glob: "*.py"
-      run: uv run --locked ruff check --fix {staged_files}
-      stage_fixed: true
-
-    ruff-format:
-      root: fastapi/
-      glob: "*.py"
-      run: uv run --locked ruff format {staged_files}
+      run: uv run --locked ruff check --fix {staged_files} && uv run --locked ruff format {staged_files}
       stage_fixed: true
 
     mypy:
