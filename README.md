@@ -17,7 +17,7 @@ make setup                                    # uv sync
 python3 scripts/scope.py ~/code/some-repo     # JSON: which pages apply, which targets exist
 python3 scripts/scope.py --no-state .         # same, ignoring local tooling-sync state
 make manifest                                 # regenerate MANIFEST.md after editing frontmatter
-make ci                                       # lint, typecheck, tests, line limit
+make ci                                       # all checks (see the Makefile's ci target)
 ```
 
 ## Layout
