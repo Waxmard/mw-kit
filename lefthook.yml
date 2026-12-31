@@ -3,12 +3,12 @@ pre-commit:
   commands:
     ruff-lint:
       glob: "*.py"
-      run: uv run ruff check --fix {staged_files}
+      run: uv run --locked ruff check --fix {staged_files}
       stage_fixed: true
 
     ruff-format:
       glob: "*.py"
-      run: uv run ruff format {staged_files}
+      run: uv run --locked ruff format {staged_files}
       stage_fixed: true
 
     line-limit:

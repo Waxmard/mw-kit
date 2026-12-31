@@ -13,7 +13,7 @@ adopt_when: "always"
 
 Commit message format: `<type>(<scope>): <subject>`.
 
-Types: `feat`, `fix`, `perf`, `refactor`, `docs`, `style`, `test`, `chore`, `build`, `ci`.
+Types: `feat`, `fix`, `perf`, `refactor`, `docs`, `style`, `test`, `chore`, `build`, `ci`, `revert`.
 
 `feat!` or `BREAKING CHANGE:` footer → major bump.
 

@@ -38,13 +38,13 @@ pre-commit:
     ruff-lint:
       root: fastapi/
       glob: "*.py"
-      run: uv run ruff check --fix {staged_files}
+      run: uv run --locked ruff check --fix {staged_files}
       stage_fixed: true
 
     ruff-format:
       root: fastapi/
       glob: "*.py"
-      run: uv run ruff format {staged_files}
+      run: uv run --locked ruff format {staged_files}
       stage_fixed: true
 
     mypy:
@@ -87,4 +87,5 @@ running `uv run ruff …` inside it.
   Prefer the slashless form. Reach for a path glob only to pin a specific location, and then mind both traps above. Always verify a glob change with a staged probe (`git add` a file at each depth, `lefthook run pre-commit`).
 - **Never `root: .`.** Repo root is already the default cwd, so it does nothing — and worse, lefthook strips the leading dot of a dotfile under it, passing a staged `.release-please-manifest.json` to the command as `./release-please-manifest.json`. The tool then errors `No files matching the pattern`. Omit `root` for repo-root commands; use it only for a real subdirectory (`root: frontend/`).
 - Keep `uv audit --locked` out of `lefthook.yml` (run it in CI instead) so local commits remain offline-capable.
+- Pass `--locked` to every Python hook (`ruff`, `mypy`) so pre-commit fails on a stale `uv.lock` instead of silently rewriting it unstaged or racing with `mypy --locked` in parallel.
 - **A hook that runs a test suite is drift.** This covers `pre-commit` and `pre-push`, in any language. Move the suite to the repo's CI workflow ([ci-github](./ci-github.md), or [ci-paths](../monorepo/ci-paths.md) in a monorepo), then remove the hook. If it was the repo's last hook, run `lefthook uninstall` before deleting `lefthook.yml`, or the installed scripts stay in `.git/hooks`.
