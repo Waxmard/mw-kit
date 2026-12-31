@@ -8,7 +8,7 @@
 - [playwright.md](./playwright.md) — optional built-app browser checks
 - [browser-verify.md](./browser-verify.md) — optional per-task agent browser drive of changed UI, scoped by a checked source map
 - [package-json.md](./package-json.md) — scripts, deps conventions
-- [testflight-github.md](./testflight-github.md) — GitHub signing and TestFlight upload
+- [testflight-xcode-cloud.md](./testflight-xcode-cloud.md) — TestFlight uploads from release tags with Xcode Cloud
 - [typescript.md](./typescript.md) — tsconfig defaults
 - [design-system-lint.md](./design-system-lint.md) — block raw hex colors and arbitrary Tailwind values outside tokens
 - [restricted-apis.md](./restricted-apis.md) — ban nuance-heavy APIs (React useEffect, imperative timers) outside dedicated modules

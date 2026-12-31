@@ -17,7 +17,7 @@ An `app.config.js` or `app.config.ts` file is a candidate marker, not proof of E
 
 ## Why
 
-The development loop supports iteration with Metro. A standalone local install lets you check the bundled app on a paired iPhone without Metro running afterward. [GitHub TestFlight delivery](testflight-github.md) is a separate workflow.
+The development loop supports iteration with Metro. A standalone local install lets you check the bundled app on a paired iPhone without Metro running afterward. The playbook has no TestFlight recipe for Expo: [Xcode Cloud](testflight-xcode-cloud.md) needs an Xcode project in Git, and Expo generates `ios/`.
 
 ## Config
 

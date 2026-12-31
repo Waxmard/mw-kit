@@ -15,7 +15,7 @@ Capacitor packages an existing web app and its web assets in a native iOS app. U
 
 ## Why
 
-A bundled Release build lets you install and launch the app on a paired iPhone without a development server. A local install and [GitHub TestFlight delivery](testflight-github.md) are separate workflows.
+A bundled Release build lets you install and launch the app on a paired iPhone without a development server. A local install and [TestFlight delivery with Xcode Cloud](testflight-xcode-cloud.md) are separate workflows.
 
 ## Config
 
@@ -84,4 +84,4 @@ Select the app scheme and physical device. In **Edit Scheme**, select **Run** â†
 - The native build bundles web assets. Publishing a new web build to Hosting does not update an installed app; rebuild and reinstall it.
 - Check the standalone app on the iPhone: close Xcode, force-quit the app, and launch it from the home screen without a Mac or development server. Verify the app's intended persistent-state behavior after relaunch and after an iPhone restart. Check network-dependent features while connected and offline behavior separately; do not assume offline authentication or preservation of every local record.
 - WebView inspection is opt-in and is not a prerequisite for a Release install. Inspectability depends on the app's configuration.
-- A local install does not verify TestFlight signing, upload, processing, or installation. Use the separate [GitHub TestFlight recipe](testflight-github.md) for distribution.
+- A local install does not verify TestFlight signing, upload, processing, or installation. Use the separate [Xcode Cloud recipe](testflight-xcode-cloud.md) for distribution.
